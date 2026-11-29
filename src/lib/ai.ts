@@ -10,12 +10,24 @@ import { logger } from "./logger";
  *
  *   AI_API_URL    chat-completions endpoint; also the on/off switch
  *                 e.g. https://api.openai.com/v1/chat/completions
- *   AI_API_KEY    sent as `Authorization: Bearer …` when set
- *   AI_MODEL      model name the endpoint expects, e.g. gpt-4o-mini, llama3
+ *                 or   https://api.anthropic.com/v1/messages  (Claude)
+ *   AI_API_KEY    the provider key
+ *   AI_MODEL      model name the endpoint expects, e.g. gpt-4o-mini, llama3,
+ *                 or a Claude model like claude-3-5-haiku-latest
+ *   AI_PROVIDER   optional; "anthropic" to force Claude's shape (otherwise it is
+ *                 inferred from an anthropic.com URL)
  *
- * With nothing configured the callers fall back to the built-in generator, so
- * every feature that asks for help here still works — it just works offline.
+ * Claude (Anthropic) is spoken natively — the office asked for it by name
+ * ("Claude use kr lena AI k liye") — so pointing AI_API_URL at Anthropic's
+ * /v1/messages with an AI_API_KEY is all it takes. With nothing configured the
+ * callers fall back to the built-in generator, so every feature that asks for
+ * help here still works — it just works offline.
  */
+
+/** Anthropic's API isn't OpenAI-shaped, so it needs its own headers and body. */
+function isAnthropic(url: string): boolean {
+  return process.env.AI_PROVIDER === "anthropic" || /anthropic\.com/i.test(url);
+}
 
 export function aiConfigured(): boolean {
   return Boolean(process.env.AI_API_URL);
@@ -41,22 +53,42 @@ export async function askAi(input: AskInput): Promise<string | null> {
   if (!url) return null;
 
   const key = process.env.AI_API_KEY;
+  const anthropic = isAnthropic(url);
+  const maxTokens = input.maxTokens ?? 2000;
   try {
     const res = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(key ? { Authorization: `Bearer ${key}` } : {}),
-      },
-      body: JSON.stringify({
-        model: process.env.AI_MODEL || "gpt-4o-mini",
-        messages: [
-          { role: "system", content: input.system },
-          { role: "user", content: input.prompt },
-        ],
-        temperature: input.temperature ?? 0.2,
-        max_tokens: input.maxTokens ?? 2000,
-      }),
+      headers: anthropic
+        ? {
+            "Content-Type": "application/json",
+            "x-api-key": key ?? "",
+            "anthropic-version": "2023-06-01",
+          }
+        : {
+            "Content-Type": "application/json",
+            ...(key ? { Authorization: `Bearer ${key}` } : {}),
+          },
+      body: JSON.stringify(
+        anthropic
+          ? {
+              // Claude's Messages API: the system prompt is its own field and
+              // max_tokens is required.
+              model: process.env.AI_MODEL || "claude-3-5-haiku-latest",
+              max_tokens: maxTokens,
+              temperature: input.temperature ?? 0.2,
+              system: input.system,
+              messages: [{ role: "user", content: input.prompt }],
+            }
+          : {
+              model: process.env.AI_MODEL || "gpt-4o-mini",
+              messages: [
+                { role: "system", content: input.system },
+                { role: "user", content: input.prompt },
+              ],
+              temperature: input.temperature ?? 0.2,
+              max_tokens: maxTokens,
+            },
+      ),
       // A generator the admin is waiting on must give up long before the
       // function's own ceiling, so the dialog can offer the built-in instead.
       signal: AbortSignal.timeout(60_000),
@@ -67,7 +99,7 @@ export async function askAi(input: AskInput): Promise<string | null> {
     }
     const body = (await res.json()) as {
       choices?: { message?: { content?: string } }[];
-      // Some self-hosted servers answer in the older completions shape.
+      // Anthropic (and some self-hosted servers) answer with a content array.
       content?: { text?: string }[];
     };
     const text = body.choices?.[0]?.message?.content ?? body.content?.[0]?.text ?? "";
