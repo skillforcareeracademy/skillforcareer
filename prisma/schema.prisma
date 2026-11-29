@@ -3467,6 +3467,41 @@ model BlogPost {
   @@index([authorId])
 }
 
+/// The office's "AI blog system": a standing brief the scheduler writes posts
+/// from, unattended. One row — the academy's single brief. See
+/// scripts/add-ai-blog-config-table.ts (created with raw DDL, like the other
+/// recent tables, because `db push` is unreliable against this TiDB).
+model AiBlogConfig {
+  id           String  @id @default(cuid())
+  /// The daily sweep only writes when this is on.
+  active       Boolean @default(false)
+  /// What the academy does — "Digital marketing & coding training academy".
+  businessType String  @default("") @db.VarChar(255)
+  /// Topics to rotate through, keywords to weave in, and locations to target —
+  /// each a JSON array of strings.
+  topics       Json?
+  keywords     Json?
+  locations    Json?
+  /// Roughly how long each post should be, and how many to publish a day.
+  wordLimit    Int     @default(800)
+  postsPerDay  Int     @default(1)
+  /// Publish straight away (the client's "no manual intervention") or leave as
+  /// drafts for someone to look over first.
+  autoPublish  Boolean @default(true)
+  language     String  @default("English") @db.VarChar(40)
+  /// Where the posts are filed and who they're credited to.
+  categoryId   String?
+  authorId     String?
+  /// Rotation pointer, so each run starts where the last one stopped instead of
+  /// writing about the same topic every day. (`cursor` is a reserved word.)
+  nextIndex    Int       @default(0)
+  lastRunAt    DateTime?
+  lastRunCount Int       @default(0)
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
 // ASSISTANT — the site chatbot ("Ami"), trained from the admin panel
 // ══════════════════════════════════════════════════════════════════════════════

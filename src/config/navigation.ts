@@ -220,6 +220,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { title: "Pages", href: "/pages", icon: FileText, roles: ACADEMY },
       { title: "Legal pages", href: "/legal", icon: ScrollText, roles: ACADEMY },
       { title: "Blog", href: "/blog", icon: Newspaper, roles: ACADEMY },
+      { title: "AI blog", href: "/ai-blog", icon: Bot, roles: ACADEMY },
       { title: "Media", href: "/media", icon: ImageIcon, roles: ACADEMY },
       { title: "Recordings", href: "/recordings", icon: Film, roles: ACADEMY },
       {
