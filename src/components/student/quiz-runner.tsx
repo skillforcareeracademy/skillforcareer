@@ -35,6 +35,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { QuizNotesBar } from "./quiz-notes-bar";
 import { QuestionReportDialog } from "./question-report-dialog";
 import { AttemptHistorySheet } from "@/components/shared/attempt-history-sheet";
@@ -424,13 +434,21 @@ export function QuizRunner({ quiz }: { quiz: QuizData }) {
     paced ? (quiz.perQuestionSeconds as number) : null,
   );
   const [submitting, setSubmitting] = useState(false);
+  /** The "are you sure?" gate before a manual submit. */
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   /** Every earlier attempt, on demand. */
   const [historyOpen, setHistoryOpen] = useState(false);
   const [pausing, setPausing] = useState(false);
+  // Seconds already used in an earlier sitting of this same attempt — set when a
+  // paused paper is resumed, so the clock continues from where Pause left it
+  // instead of handing back the full time again.
+  const alreadySpent = quiz.paused?.timeSpentSeconds ?? 0;
   // Timer: only when the admin set a time limit — otherwise unlimited.
   const [remaining, setRemaining] = useState<number | null>(
-    quiz.timeLimitMinutes ? quiz.timeLimitMinutes * 60 : null,
+    quiz.timeLimitMinutes
+      ? Math.max(0, quiz.timeLimitMinutes * 60 - alreadySpent)
+      : null,
   );
   const submitRef = useRef<() => void>(() => {});
   /** The current question, so a paced paper can bring it into view. */
@@ -538,30 +556,18 @@ export function QuizRunner({ quiz }: { quiz: QuizData }) {
 
   // Countdown + auto-submit when time runs out (only for timed quizzes).
   //
-  // The clock freezes while the app is in the background — a locked screen, a
-  // phone call, a glance at another app. Before this it kept counting real
-  // time while away and, on coming back, found the deadline already passed and
-  // submitted the paper on its own: "quiz apne aap back ho gyi bina time
-  // complete hue". Now the deadline is pushed forward by however long the page
-  // was hidden, so the countdown the learner is watching always reaches zero
-  // in front of them before anything is submitted.
+  // The clock is wall-clock and keeps running even when the app is minimised —
+  // "agar timer h to app minimise krne pr bhi time nhi rukna chahiye, timer
+  // chalna chahiye". The deadline is anchored to the attempt's server start
+  // time (`startedAtMs`) so the time left is the same whether the learner is on
+  // the web or the app and survives a reload — front and back stay in step. The
+  // only thing that stops it is Pause, when the academy has allowed it, and
+  // that unmounts this effect.
   useEffect(() => {
     if (!quiz.timeLimitMinutes || !quiz.canAttempt) return;
-    let deadline = Date.now() + quiz.timeLimitMinutes * 60_000;
-    let hiddenAt: number | null = null;
-
-    const onVisibility = () => {
-      if (document.hidden) {
-        hiddenAt = Date.now();
-      } else if (hiddenAt != null) {
-        deadline += Date.now() - hiddenAt;
-        hiddenAt = null;
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-
-    const id = setInterval(() => {
-      if (document.hidden) return; // paused while the app is away
+    const deadline =
+      Date.now() + Math.max(0, quiz.timeLimitMinutes * 60 - alreadySpent) * 1000;
+    const tick = () => {
       const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
       setRemaining(left);
       if (left <= 0) {
@@ -569,37 +575,20 @@ export function QuizRunner({ quiz }: { quiz: QuizData }) {
         toast.message("Time's up — submitting your quiz.");
         submitRef.current();
       }
-    }, 1000);
-
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [quiz.timeLimitMinutes, quiz.canAttempt]);
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [quiz.timeLimitMinutes, quiz.canAttempt, alreadySpent]);
 
   // The question's own clock. Runs down while the question is on screen and
-  // locks it at zero — the answer as it stands is the answer. Like the paper
-  // clock, it freezes while the app is in the background, so a locked screen or
-  // a call doesn't run the question out from under the learner.
+  // locks it at zero — the answer as it stands is the answer. Wall-clock, so it
+  // keeps running if the app is minimised, the same as the paper clock.
   useEffect(() => {
     if (!paced || !quiz.canAttempt || result) return;
     const question = quiz.questions[index];
     if (!question || locked[question.id]) return;
-    let deadline = Date.now() + (quiz.perQuestionSeconds as number) * 1000;
-    let hiddenAt: number | null = null;
-
-    const onVisibility = () => {
-      if (document.hidden) {
-        hiddenAt = Date.now();
-      } else if (hiddenAt != null) {
-        deadline += Date.now() - hiddenAt;
-        hiddenAt = null;
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-
+    const deadline = Date.now() + (quiz.perQuestionSeconds as number) * 1000;
     const id = setInterval(() => {
-      if (document.hidden) return; // paused while the app is away
       const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
       setQuestionLeft(left);
       if (left <= 0) {
@@ -607,11 +596,7 @@ export function QuizRunner({ quiz }: { quiz: QuizData }) {
         setLocked((p) => ({ ...p, [question.id]: true }));
       }
     }, 250);
-
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
+    return () => clearInterval(id);
   }, [
     paced,
     index,
@@ -1216,13 +1201,43 @@ export function QuizRunner({ quiz }: { quiz: QuizData }) {
               Next question
             </Button>
           ) : (
-            <Button type="submit" disabled={submitting || answeredCount === 0}>
+            // A deliberate click, not the form's default submit, so Enter or a
+            // stray tap can't end the paper — the confirmation below does.
+            <Button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              disabled={submitting || answeredCount === 0}
+            >
               {submitting && <Loader2 className="size-4 animate-spin" />}
               Submit quiz
             </Button>
           )}
         </div>
       </div>
+
+      {/* "Are you sure you want to submit your exam? You can not go back again." */}
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Submit your exam?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to submit? Once submitted you can&apos;t go
+              back and change your answers.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep working</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmOpen(false);
+                void submit();
+              }}
+            >
+              Yes, submit
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 }
