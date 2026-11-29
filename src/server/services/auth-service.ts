@@ -447,22 +447,6 @@ export type CheckoutIdentity =
   | { status: "PASSWORD_REQUIRED"; name: string; email: string }
   | { status: "CODE_SENT"; name: string; email: string; code: string };
 
-/** Last ten digits — how phone numbers are matched everywhere in this app. */
-function phoneKey(phone: string): string {
-  return phone.replace(/[^0-9]/g, "").slice(-10);
-}
-
-async function findUserIdByPhone(phone: string): Promise<string | null> {
-  const key = phoneKey(phone);
-  if (key.length < 10) return null;
-  const rows = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT id FROM \`User\`
-    WHERE RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', ''), 10) = ${key}
-    LIMIT 1
-  `;
-  return rows[0]?.id ?? null;
-}
-
 export async function identifyForCheckout(input: {
   name: string;
   email: string;
@@ -470,22 +454,31 @@ export async function identifyForCheckout(input: {
 }): Promise<CheckoutIdentity> {
   const email = input.email.trim().toLowerCase();
 
-  const byEmail = await loadAuthUserByEmail(email);
-  const existingId = byEmail?.id ?? (await findUserIdByPhone(input.phone));
+  // A returning buyer is matched by their EMAIL alone. Matching by phone too
+  // made a brand-new email collide with any account that merely shared a phone
+  // — a number the office had already saved as a lead — and the checkout then
+  // told a first-time student "<their email> already has an account" and asked
+  // for a password they had never set ("ye email se koi user nahi hai still
+  // showing already has an account"). A new email now always flows straight to
+  // payment with no sign-in step.
+  const existing = await loadAuthUserByEmail(email);
 
-  if (existingId) {
-    const user = byEmail ?? (await loadAuthUserById(existingId));
-    if (!user) throw AppError.internal("Couldn't load that account.");
-    if (user.status === "SUSPENDED") {
+  if (existing) {
+    if (existing.status === "SUSPENDED") {
       throw AppError.forbidden("This account is suspended. Please contact support.");
     }
-    if (user.passwordHash) {
-      return { status: "PASSWORD_REQUIRED", name: user.name, email: user.email };
+    if (existing.passwordHash) {
+      return { status: "PASSWORD_REQUIRED", name: existing.name, email: existing.email };
     }
     // No password on the account, so there is nothing to check against — a
     // code to the address on file is the proof.
-    const code = await createAndSendOtp(user.id, user.email, "login", user.name);
-    return { status: "CODE_SENT", name: user.name, email: user.email, code };
+    const code = await createAndSendOtp(
+      existing.id,
+      existing.email,
+      "login",
+      existing.name,
+    );
+    return { status: "CODE_SENT", name: existing.name, email: existing.email, code };
   }
 
   const studentRole = await prisma.role.findUnique({
