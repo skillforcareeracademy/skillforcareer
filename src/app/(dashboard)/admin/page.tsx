@@ -10,15 +10,38 @@ import {
 } from "lucide-react";
 import { requireRole } from "@/lib/auth/require";
 import { ROLES } from "@/config/roles";
+import { cn } from "@/lib/utils";
 import {
   getAdminStats,
   getRevenueSeries,
   getRecentActivity,
 } from "@/server/services/admin-service";
+import {
+  getDashboardFilterOptions,
+  getDefaultedPayments,
+  getEfficientScorers,
+  getFirstAttemptLeaders,
+  getRecentBatches,
+  getRecentDiscussions,
+  getReportedQuestionsByCourse,
+  getTimeSpentLeaders,
+  getTodayClasses,
+  type DashboardScope,
+} from "@/server/services/dashboard-widgets-service";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { RevenueChart } from "@/components/admin/revenue-chart";
 import { RecentActivity } from "@/components/admin/recent-activity";
+import { DashboardFilters } from "@/components/dashboard/widgets/dashboard-filters";
+import {
+  DefaultedFeesPanel,
+  NewDiscussionsPanel,
+  QuizAchieversPanel,
+  RecentBatchesPanel,
+  ReportedQuestionsPanel,
+  TimeSpentPanel,
+  TodayClassesPanel,
+} from "@/components/dashboard/widgets/panels";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Card,
@@ -30,27 +53,87 @@ import {
 
 export const metadata: Metadata = { title: "Admin dashboard" };
 
+function str(v: string | string[] | undefined): string | undefined {
+  return typeof v === "string" && v.length ? v : undefined;
+}
+
 /**
  * The dashboard paints as soon as it knows who you are. Each panel of numbers
  * is its own query, and each streams in under its own skeleton rather than the
- * whole page waiting behind one spinner for the slowest of the three — on a
- * cold start that wait was several seconds of a blank screen, which read as
- * "stuck loading". Now the shell is there at once and the figures arrive into
- * it.
+ * whole page waiting behind one spinner for the slowest of them — on a cold
+ * start that wait was several seconds of a blank screen, which read as "stuck
+ * loading". Now the shell is there at once and the figures arrive into it.
+ * With a dozen panels that matters more than it did with three.
+ *
+ * Today's classes come first because that is what the office opens this page
+ * to see. The filter bar sits above them and narrows every panel below it at
+ * once: a dashboard whose panels disagree about which course you are looking
+ * at would be worse than one with no filter at all.
  */
-export default async function AdminHome() {
+export default async function AdminHome({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireRole([ROLES.SUPER_ADMIN, ROLES.ADMIN]);
+  const sp = await searchParams;
+
+  const scope: DashboardScope = {
+    instructorId: str(sp.instructor),
+    courseId: str(sp.course),
+    batchId: str(sp.batch),
+  };
+  const filtered = Boolean(scope.instructorId || scope.courseId || scope.batchId);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
         title={`Welcome back, ${user.name.split(" ")[0]}`}
-        description="Platform overview across users, courses and revenue."
+        description={
+          filtered
+            ? "A filtered slice of the platform — clear the filter to see everything."
+            : "Platform overview across users, courses and revenue."
+        }
       />
+
+      <Suspense fallback={<Skeleton className="h-14 w-full rounded-xl" />}>
+        <FilterBar scope={scope} />
+      </Suspense>
+
+      {/* "Dashboard pr sabse upar today's classes dikhao sabhi instructors ki." */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Suspense fallback={<PanelSkeleton rows={5} className="lg:col-span-2" />}>
+          <TodayClasses scope={scope} />
+        </Suspense>
+        <Suspense fallback={<PanelSkeleton rows={5} />}>
+          <RecentBatches scope={scope} />
+        </Suspense>
+      </div>
 
       <Suspense fallback={<StatsSkeleton />}>
         <StatsCards />
       </Suspense>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Suspense fallback={<PanelSkeleton rows={5} />}>
+          <DefaultedFees scope={scope} />
+        </Suspense>
+        <Suspense fallback={<PanelSkeleton rows={5} />}>
+          <NewDiscussions scope={scope} />
+        </Suspense>
+        <Suspense fallback={<PanelSkeleton rows={4} />}>
+          <ReportedQuestions scope={scope} />
+        </Suspense>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Suspense fallback={<PanelSkeleton rows={5} className="lg:col-span-2" />}>
+          <QuizAchievers scope={scope} />
+        </Suspense>
+        <Suspense fallback={<PanelSkeleton rows={5} />}>
+          <TimeSpent scope={scope} />
+        </Suspense>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -79,6 +162,73 @@ export default async function AdminHome() {
       </div>
     </div>
   );
+}
+
+/**
+ * The filter bar's own options are a scoped query too — narrowing to a course
+ * narrows the batches on offer.
+ */
+async function FilterBar({ scope }: { scope: DashboardScope }) {
+  // `true`: an admin keeps the whole instructor list even while filtered to
+  // one of them, so they can switch or clear.
+  const { instructors, courses, batches } = await getDashboardFilterOptions(
+    scope,
+    true,
+  );
+  return (
+    <DashboardFilters
+      showInstructor
+      instructors={instructors.map((i) => ({ id: i.id, label: i.name }))}
+      courses={courses.map((c) => ({ id: c.id, label: c.title }))}
+      batches={batches.map((b) => ({ id: b.id, label: b.name }))}
+    />
+  );
+}
+
+async function TodayClasses({ scope }: { scope: DashboardScope }) {
+  const { items, total } = await getTodayClasses(scope, 6);
+  return (
+    <TodayClassesPanel items={items} total={total} base="/admin" showInstructor />
+  );
+}
+
+async function RecentBatches({ scope }: { scope: DashboardScope }) {
+  const { items, total } = await getRecentBatches(scope, 5);
+  return <RecentBatchesPanel items={items} total={total} base="/admin" />;
+}
+
+async function DefaultedFees({ scope }: { scope: DashboardScope }) {
+  const { items, total } = await getDefaultedPayments(scope, 5);
+  return <DefaultedFeesPanel items={items} total={total} />;
+}
+
+async function NewDiscussions({ scope }: { scope: DashboardScope }) {
+  const { items, total } = await getRecentDiscussions(scope, 5, 7);
+  return <NewDiscussionsPanel items={items} total={total} base="/admin" />;
+}
+
+async function ReportedQuestions({ scope }: { scope: DashboardScope }) {
+  const { items, total } = await getReportedQuestionsByCourse(scope, 5);
+  return <ReportedQuestionsPanel items={items} total={total} base="/admin" />;
+}
+
+async function QuizAchievers({ scope }: { scope: DashboardScope }) {
+  const [firstAttempt, efficient] = await Promise.all([
+    getFirstAttemptLeaders(scope, 5),
+    getEfficientScorers(scope, 5),
+  ]);
+  return (
+    <QuizAchieversPanel
+      firstAttempt={firstAttempt}
+      efficient={efficient}
+      base="/admin"
+    />
+  );
+}
+
+async function TimeSpent({ scope }: { scope: DashboardScope }) {
+  const items = await getTimeSpentLeaders(scope, 5);
+  return <TimeSpentPanel items={items} base="/admin" />;
 }
 
 /** The six headline figures, each a link to the list it counts. */
@@ -123,6 +273,38 @@ function StatsSkeleton() {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A panel-shaped placeholder. Takes a row count so each one reserves roughly
+ * the height its real panel needs, and the page below does not jump as the
+ * panels land one by one.
+ */
+function PanelSkeleton({ rows, className }: { rows: number; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "bg-card ring-foreground/10 space-y-4 rounded-xl p-6 ring-1",
+        className,
+      )}
+    >
+      <div className="space-y-2">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-4 w-28" />
+      </div>
+      <div className="space-y-3">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex items-center gap-3">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+            <Skeleton className="h-5 w-12 shrink-0" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

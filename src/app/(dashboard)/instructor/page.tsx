@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { format, formatDistanceToNow } from "date-fns";
 import {
   BookOpen,
@@ -20,9 +21,28 @@ import {
   getSubmissionsToGrade,
   getInstructorTopCourses,
 } from "@/server/services/instructor-service";
+import {
+  getDashboardFilterOptions,
+  getEfficientScorers,
+  getFirstAttemptLeaders,
+  getRecentBatches,
+  getRecentDiscussions,
+  getReportedQuestionsByCourse,
+  getTimeSpentLeaders,
+  type DashboardScope,
+} from "@/server/services/dashboard-widgets-service";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { ButtonLink } from "@/components/shared/button-link";
+import { DashboardFilters } from "@/components/dashboard/widgets/dashboard-filters";
+import {
+  NewDiscussionsPanel,
+  QuizAchieversPanel,
+  RecentBatchesPanel,
+  ReportedQuestionsPanel,
+  TimeSpentPanel,
+} from "@/components/dashboard/widgets/panels";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -40,8 +60,31 @@ function initials(name: string): string {
   return name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 }
 
-export default async function InstructorHome() {
+function str(v: string | string[] | undefined): string | undefined {
+  return typeof v === "string" && v.length ? v : undefined;
+}
+
+export default async function InstructorHome({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireRole([ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.INSTRUCTOR]);
+  const sp = await searchParams;
+
+  /**
+   * "Instructor ko ye sab sirf dashboard pr uski cheezen dikhe."
+   *
+   * `instructorId` is taken from the session, never from the URL — the course
+   * and batch filters below may narrow this further, but nothing a visitor
+   * types can widen it to somebody else's work.
+   */
+  const scope: DashboardScope = {
+    instructorId: user.id,
+    courseId: str(sp.course),
+    batchId: str(sp.batch),
+  };
+
   const [stats, today, classes, grading, courses] = await Promise.all([
     getInstructorStats(user.id),
     getInstructorTodayClasses(user.id),
@@ -206,6 +249,51 @@ export default async function InstructorHome() {
         </Card>
       </div>
 
+      {/*
+        The office's dashboard panels, narrowed to this instructor. The filter
+        bar sits inside this section rather than at the top of the page,
+        because it narrows these panels and not the figures above — a control
+        that appears to filter the whole page while only filtering part of it
+        is the kind of thing that gets a number trusted when it shouldn't be.
+      */}
+      <div className="space-y-6">
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold tracking-tight">Across your courses</h2>
+          <p className="text-muted-foreground text-sm">
+            Batches, questions and learner performance in the courses you teach.
+          </p>
+        </div>
+
+        <Suspense fallback={<Skeleton className="h-14 w-full rounded-xl" />}>
+          <InstructorFilterBar scope={scope} />
+        </Suspense>
+
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+            <InstructorBatches scope={scope} />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+            <InstructorDiscussions scope={scope} />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+            <InstructorReported scope={scope} />
+          </Suspense>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Suspense
+            fallback={
+              <Skeleton className="h-64 w-full rounded-xl lg:col-span-2" />
+            }
+          >
+            <InstructorAchievers scope={scope} />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+            <InstructorTimeSpent scope={scope} />
+          </Suspense>
+        </div>
+      </div>
+
       {/* Your courses */}
       <Card>
         <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
@@ -262,3 +350,60 @@ export default async function InstructorHome() {
     </div>
   );
 }
+
+/**
+ * The instructor's filter bar: courses and batches, no instructor picker —
+ * the answer to "which instructor" is always themselves, and offering the
+ * list would both be pointless and let them enumerate their colleagues.
+ */
+async function InstructorFilterBar({ scope }: { scope: DashboardScope }) {
+  const { courses, batches } = await getDashboardFilterOptions(scope, false);
+  return (
+    <DashboardFilters
+      showInstructor={false}
+      instructors={[]}
+      courses={courses.map((c) => ({ id: c.id, label: c.title }))}
+      batches={batches.map((b) => ({ id: b.id, label: b.name }))}
+    />
+  );
+}
+
+async function InstructorBatches({ scope }: { scope: DashboardScope }) {
+  const { items, total } = await getRecentBatches(scope, 5);
+  return <RecentBatchesPanel items={items} total={total} base="/instructor" />;
+}
+
+async function InstructorDiscussions({ scope }: { scope: DashboardScope }) {
+  const { items, total } = await getRecentDiscussions(scope, 5, 7);
+  return <NewDiscussionsPanel items={items} total={total} base="/instructor" />;
+}
+
+async function InstructorReported({ scope }: { scope: DashboardScope }) {
+  const { items, total } = await getReportedQuestionsByCourse(scope, 5);
+  return (
+    <ReportedQuestionsPanel items={items} total={total} base="/instructor" />
+  );
+}
+
+async function InstructorAchievers({ scope }: { scope: DashboardScope }) {
+  const [firstAttempt, efficient] = await Promise.all([
+    getFirstAttemptLeaders(scope, 5),
+    getEfficientScorers(scope, 5),
+  ]);
+  return (
+    <QuizAchieversPanel
+      firstAttempt={firstAttempt}
+      efficient={efficient}
+      base="/instructor"
+    />
+  );
+}
+
+async function InstructorTimeSpent({ scope }: { scope: DashboardScope }) {
+  const items = await getTimeSpentLeaders(scope, 5);
+  return <TimeSpentPanel items={items} base="/instructor" />;
+}
+
+// Deliberately absent: defaulted fees. What a learner owes is the office's
+// business, not their teacher's, so `getDefaultedPayments` is never called
+// from this page.

@@ -428,8 +428,17 @@ export async function getReportedQuestionsByCourse(
  * Scoped like everything else: an instructor filtering their own dashboard is
  * offered only their own courses and batches, so the control cannot be used
  * to discover what else exists.
+ *
+ * `withInstructors` is separate from the scope on purpose. An admin looking
+ * through one instructor's eyes sets `scope.instructorId` — which must narrow
+ * the course and batch lists, but must NOT empty the instructor picker they
+ * just used, or there is no way back to anybody else. So the caller states
+ * who is asking: an admin always wants the list, an instructor never does.
  */
-export async function getDashboardFilterOptions(scope: DashboardScope = {}) {
+export async function getDashboardFilterOptions(
+  scope: DashboardScope = {},
+  withInstructors = !scope.instructorId,
+) {
   const courseWhere: Record<string, unknown> = {};
   const batchWhere: Record<string, unknown> = {};
 
@@ -458,7 +467,7 @@ export async function getDashboardFilterOptions(scope: DashboardScope = {}) {
     }),
     // Only an admin gets the instructor picker; for an instructor the answer
     // is always themselves.
-    scope.instructorId
+    !withInstructors
       ? Promise.resolve([])
       : prisma.user.findMany({
           // Anyone who authors a course or leads a batch — "as per
