@@ -937,6 +937,25 @@ function PaymentFormBody({
                         Lower them so they don&apos;t exceed what&apos;s owed.
                       </p>
                     )}
+                    {editing && (
+                      // Where marking an instalment RECEIVED lives.
+                      //
+                      // This dialog schedules instalments — what is owed and
+                      // when. Recording what has come in, with the date, the
+                      // mode and the account, is on the payment itself. Both
+                      // screens are reached from the same row, and the office
+                      // went looking for "received" here, found nothing, and
+                      // reported the feature missing. It was never missing;
+                      // it was one click away with nothing pointing at it.
+                      <p className="text-muted-foreground border-t pt-2 text-xs">
+                        These dates and amounts are what the learner{" "}
+                        <strong>owes</strong>. To mark one{" "}
+                        <strong>received</strong> — with the date it came in,
+                        the mode and the account — close this and click the
+                        learner&apos;s row to open the payment, then press{" "}
+                        <strong>Record payment</strong> on that instalment.
+                      </p>
+                    )}
                   </div>
                 )}
               </>
