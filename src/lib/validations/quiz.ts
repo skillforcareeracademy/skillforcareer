@@ -85,6 +85,8 @@ export const updateQuizSchema = z.object({
   showAnswers: z.boolean().default(true),
   /** Mark each question the moment it is answered. */
   showAnswerPerQuestion: z.boolean().default(false),
+  /** Offered on the public site as a taster, to people with no account. */
+  isPublic: z.boolean().default(false),
   categoryId: z.string().optional().or(z.literal("")),
   subCategoryId: z.string().optional().or(z.literal("")),
   difficulty: z.enum(QUIZ_DIFFICULTIES).default("EASY"),

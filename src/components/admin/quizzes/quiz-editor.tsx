@@ -109,6 +109,7 @@ interface Quiz {
   quizType: string | null;
   showAnswers: boolean;
   showAnswerPerQuestion: boolean;
+  isPublic: boolean;
   categoryId: string | null;
   subCategoryId: string | null;
   sequence: number;
@@ -178,6 +179,7 @@ export function QuizEditor({
     quizType: quiz.quizType ?? "",
     showAnswers: quiz.showAnswers,
     showAnswerPerQuestion: quiz.showAnswerPerQuestion,
+    isPublic: quiz.isPublic,
     difficulty: quiz.difficulty,
     categoryId: quiz.categoryId ?? "",
     subCategoryId: quiz.subCategoryId ?? "",
@@ -720,6 +722,24 @@ export function QuizEditor({
             <label className="flex items-center justify-between gap-4 text-sm">
               <span>Show all answers at once after the whole quiz?</span>
               <Switch checked={form.showAnswers} onCheckedChange={(v) => set("showAnswers", v)} />
+            </label>
+            {/* "Mai chahta hu ek quiz free bahar koi bhi attempt kr ske.
+                Bina login ke." Off by default, and it does nothing until the
+                paper is published as well. */}
+            <label className="flex items-start justify-between gap-4 text-sm">
+              <span>
+                Offer this on the website as a free taster?
+                <span className="text-muted-foreground block text-xs">
+                  Anyone can take it without an account, once the quiz is
+                  published. One free for a stranger, three once they
+                  register.
+                </span>
+              </span>
+              <Switch
+                checked={form.isPublic}
+                onCheckedChange={(v) => set("isPublic", v)}
+                className="mt-0.5"
+              />
             </label>
             <Button onClick={saveSettings} disabled={savingSettings} className="w-full">
               {savingSettings && <Loader2 className="size-4 animate-spin" />}

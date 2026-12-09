@@ -201,6 +201,7 @@ export async function getQuizEdit(id: string) {
     shuffleQuestions: z.shuffleQuestions,
     showAnswers: z.showAnswers,
     showAnswerPerQuestion: z.showAnswerPerQuestion,
+    isPublic: z.isPublic,
     categoryId: z.categoryId,
     subCategoryId: z.subCategoryId,
     sequence: z.sequence,
@@ -396,6 +397,7 @@ export async function updateQuiz(id: string, input: UpdateQuizInput): Promise<vo
       shuffleQuestions: input.shuffleQuestions,
       showAnswers: input.showAnswers,
       showAnswerPerQuestion: input.showAnswerPerQuestion,
+      isPublic: input.isPublic,
       difficulty: input.difficulty,
       releaseAt: input.releaseAt ? new Date(input.releaseAt) : null,
     },
@@ -595,6 +597,10 @@ export async function duplicateQuiz(
       shuffleQuestions: source.shuffleQuestions,
       showAnswers: source.showAnswers,
       showAnswerPerQuestion: source.showAnswerPerQuestion,
+      // A copy is NOT public, whatever the original was. Duplicating a
+      // paper to edit it must not put the half-finished copy on the
+      // website.
+      isPublic: false,
       difficulty: source.difficulty,
       quizType: source.quizType,
       categoryId: source.categoryId,

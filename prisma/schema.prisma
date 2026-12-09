@@ -1774,6 +1774,12 @@ model Quiz {
   showAnswers      Boolean     @default(true)
   isPublished      Boolean     @default(false)
 
+  /// Open to anyone on the public site, with no account — the taster quizzes
+  /// in "ek quiz free bahar koi bhi attempt kr ske. Bina login ke". A quiz is
+  /// only ever public if it is published as well; this flag alone does not
+  /// expose a draft.
+  isPublic         Boolean     @default(false)
+
   /// Marks the paper as soon as each question is answered, rather than only at
   /// the end. `showAnswers` is the other half of the pair: the whole answer key
   /// once the paper is submitted.
