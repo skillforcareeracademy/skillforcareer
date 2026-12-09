@@ -546,12 +546,16 @@ function Leaderboard({
                 </div>
               </div>
               <div className="shrink-0 text-right">
-                <div className="text-sm font-medium tabular-nums">{a.score}%</div>
-                {showAttempt && (
-                  <div className="text-muted-foreground text-xs tabular-nums">
-                    attempt {a.attemptNo}
-                  </div>
-                )}
+                {/* The percentage leads because that is what the ranking is
+                    on; the marks follow it, because "94%" on its own hides
+                    whether that was a two-mark quiz or a two-hundred. */}
+                <div className="text-sm font-medium tabular-nums">
+                  {a.percent}%
+                </div>
+                <div className="text-muted-foreground text-xs tabular-nums">
+                  {a.score}/{a.maxScore}
+                  {showAttempt && ` · attempt ${a.attemptNo}`}
+                </div>
               </div>
             </li>
           ))}

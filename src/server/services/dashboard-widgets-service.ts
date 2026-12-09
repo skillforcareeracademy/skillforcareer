@@ -23,6 +23,7 @@
 // are rather than implying the five it shows are everything.
 
 import "server-only";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export interface DashboardScope {
@@ -121,7 +122,7 @@ export async function getTodayClasses(
     where.OR = [
       { hostId: scope.instructorId },
       { batch: { instructorId: scope.instructorId } },
-      { batch: { instructors: { some: { userId: scope.instructorId } } } },
+      { batch: { associates: { some: { userId: scope.instructorId } } } },
     ];
   }
 
@@ -186,7 +187,7 @@ export async function getRecentBatches(
   if (scope.instructorId) {
     where.OR = [
       { instructorId: scope.instructorId },
-      { instructors: { some: { userId: scope.instructorId } } },
+      { associates: { some: { userId: scope.instructorId } } },
     ];
   }
 
@@ -447,7 +448,7 @@ export async function getDashboardFilterOptions(
     courseWhere.id = { in: ids.length ? ids : ["__none__"] };
     batchWhere.OR = [
       { instructorId: scope.instructorId },
-      { instructors: { some: { userId: scope.instructorId } } },
+      { associates: { some: { userId: scope.instructorId } } },
     ];
   }
   if (scope.courseId) batchWhere.courseId = scope.courseId;
@@ -494,9 +495,53 @@ export interface QuizAchiever {
   student: string;
   quiz: string;
   course: string | null;
+  /** Marks earned, as recorded on the attempt. */
   score: number;
+  /** Marks available. Quizzes here run from 2 to 200 marks. */
+  maxScore: number;
+  /** score/maxScore as a 0–100 figure. What the ranking is actually on. */
+  percent: number;
   attemptNo: number;
   takenAt: Date;
+}
+
+/** One row as the leaderboard SQL returns it. */
+interface AchieverRow {
+  studentId: string;
+  student: string;
+  quiz: string | null;
+  course: string | null;
+  score: number;
+  maxScore: number;
+  attemptNo: number;
+  takenAt: Date;
+}
+
+function toAchiever(r: AchieverRow): QuizAchiever {
+  const score = Number(r.score);
+  const maxScore = Number(r.maxScore);
+  return {
+    studentId: r.studentId,
+    student: r.student,
+    quiz: r.quiz ?? "—",
+    course: r.course,
+    score,
+    maxScore,
+    percent: maxScore > 0 ? Math.round((score / maxScore) * 1000) / 10 : 0,
+    attemptNo: Number(r.attemptNo),
+    takenAt: new Date(r.takenAt),
+  };
+}
+
+/**
+ * The course filter as a SQL fragment, for the two leaderboards below.
+ * `q` is the Quiz table's alias in those queries.
+ */
+function courseSql(course: { in: string[] } | string | undefined) {
+  if (!course) return Prisma.empty;
+  if (typeof course === "string") return Prisma.sql`AND q.courseId = ${course}`;
+  if (course.in.length === 0) return Prisma.sql`AND 1 = 0`;
+  return Prisma.sql`AND q.courseId IN (${Prisma.join(course.in)})`;
 }
 
 /**
@@ -505,105 +550,96 @@ export interface QuizAchiever {
  * First attempt only — attemptNo 1 — because that is the question. A top
  * score on a fifth try is a different achievement and shows in the list
  * below instead.
+ *
+ * Ranked on score/maxScore, not on score. The academy's quizzes are worth
+ * anywhere from 2 to 200 marks, so ordering by the raw figure answers "who
+ * sat the biggest quiz" — it put 188/200 above a perfect 100/100. That
+ * division is why this is SQL: Prisma's `orderBy` can only name a column.
  */
 export async function getFirstAttemptLeaders(
   scope: DashboardScope = {},
   limit = 5,
 ): Promise<QuizAchiever[]> {
-  const where: Record<string, unknown> = {
-    attemptNo: 1,
-    score: { not: null },
-    submittedAt: { not: null },
-  };
   const course = await courseFilter(scope);
-  if (course) where.quiz = { courseId: course };
 
-  const rows = await prisma.quizAttempt.findMany({
-    where,
-    orderBy: [{ score: "desc" }, { submittedAt: "asc" }],
-    take: limit,
-    select: {
-      attemptNo: true,
-      score: true,
-      submittedAt: true,
-      startedAt: true,
-      student: { select: { id: true, name: true } },
-      quiz: { select: { title: true, course: { select: { title: true } } } },
-    },
-  });
+  const rows = await prisma.$queryRaw<AchieverRow[]>`
+    SELECT a.studentId                            AS studentId,
+           u.name                                 AS student,
+           q.title                                AS quiz,
+           c.title                                AS course,
+           a.score                                AS score,
+           a.maxScore                             AS maxScore,
+           a.attemptNo                            AS attemptNo,
+           COALESCE(a.submittedAt, a.startedAt)   AS takenAt
+      FROM \`QuizAttempt\` a
+      JOIN \`User\` u  ON u.id = a.studentId
+      JOIN \`Quiz\` q  ON q.id = a.quizId
+      LEFT JOIN \`Course\` c ON c.id = q.courseId
+     WHERE a.attemptNo = 1
+       AND a.score IS NOT NULL
+       AND a.submittedAt IS NOT NULL
+       -- A quiz worth nothing has no percentage to rank by.
+       AND a.maxScore > 0
+       ${courseSql(course)}
+     ORDER BY a.score / a.maxScore DESC, a.submittedAt ASC
+     LIMIT ${limit}`;
 
-  return rows.map((a) => ({
-    studentId: a.student.id,
-    student: a.student.name,
-    quiz: a.quiz?.title ?? "—",
-    course: a.quiz?.course?.title ?? null,
-    score: a.score ?? 0,
-    attemptNo: a.attemptNo,
-    takenAt: a.submittedAt ?? a.startedAt,
-  }));
+  return rows.map(toAchiever);
 }
 
 /**
  * "Kisne minimum attempt me maximum score kiya hai quiz me."
  *
- * Score first, then fewest attempts — a 90 on the second go beats a 90 on
- * the sixth. Ranked per learner-and-quiz so one person acing one quiz does
- * not fill the panel with their own retries.
+ * Percentage first, then fewest attempts — 90% on the second go beats 90% on
+ * the sixth. One row per learner-and-quiz, so somebody acing one quiz does
+ * not fill the panel with their own retries; the NOT EXISTS keeps the best
+ * run of each pair and rides the unique index on (quizId, studentId,
+ * attemptNo).
+ *
+ * This replaced a read of the top 300 rows by raw score that was then ranked
+ * in memory. Both halves of that were wrong: the ranking ignored maxScore,
+ * and the window itself was chosen by raw score, so a perfect run at a short
+ * quiz could fall outside it and never be considered at all.
  */
 export async function getEfficientScorers(
   scope: DashboardScope = {},
   limit = 5,
 ): Promise<QuizAchiever[]> {
-  const where: Record<string, unknown> = {
-    score: { not: null },
-    submittedAt: { not: null },
-  };
   const course = await courseFilter(scope);
-  if (course) where.quiz = { courseId: course };
 
-  // Read a window, then keep each learner's best run at each quiz. Doing this
-  // in SQL would need a window function Prisma cannot express, and the window
-  // is small enough that reading it is cheaper than the round trips.
-  const rows = await prisma.quizAttempt.findMany({
-    where,
-    orderBy: [{ score: "desc" }, { attemptNo: "asc" }],
-    take: 300,
-    select: {
-      attemptNo: true,
-      score: true,
-      submittedAt: true,
-      startedAt: true,
-      quizId: true,
-      student: { select: { id: true, name: true } },
-      quiz: { select: { title: true, course: { select: { title: true } } } },
-    },
-  });
+  const rows = await prisma.$queryRaw<AchieverRow[]>`
+    SELECT a.studentId                            AS studentId,
+           u.name                                 AS student,
+           q.title                                AS quiz,
+           c.title                                AS course,
+           a.score                                AS score,
+           a.maxScore                             AS maxScore,
+           a.attemptNo                            AS attemptNo,
+           COALESCE(a.submittedAt, a.startedAt)   AS takenAt
+      FROM \`QuizAttempt\` a
+      JOIN \`User\` u  ON u.id = a.studentId
+      JOIN \`Quiz\` q  ON q.id = a.quizId
+      LEFT JOIN \`Course\` c ON c.id = q.courseId
+     WHERE a.score IS NOT NULL
+       AND a.submittedAt IS NOT NULL
+       AND a.maxScore > 0
+       ${courseSql(course)}
+       AND NOT EXISTS (
+             SELECT 1
+               FROM \`QuizAttempt\` b
+              WHERE b.studentId = a.studentId
+                AND b.quizId    = a.quizId
+                AND b.score IS NOT NULL
+                AND b.submittedAt IS NOT NULL
+                AND b.maxScore > 0
+                AND ( b.score / b.maxScore > a.score / a.maxScore
+                   OR ( b.score / b.maxScore = a.score / a.maxScore
+                        AND b.attemptNo < a.attemptNo ) )
+           )
+     ORDER BY a.score / a.maxScore DESC, a.attemptNo ASC
+     LIMIT ${limit}`;
 
-  const best = new Map<string, (typeof rows)[number]>();
-  for (const a of rows) {
-    const key = `${a.student.id}:${a.quizId}`;
-    const held = best.get(key);
-    if (
-      !held ||
-      (a.score ?? 0) > (held.score ?? 0) ||
-      ((a.score ?? 0) === (held.score ?? 0) && a.attemptNo < held.attemptNo)
-    ) {
-      best.set(key, a);
-    }
-  }
-
-  return [...best.values()]
-    .sort((x, y) => (y.score ?? 0) - (x.score ?? 0) || x.attemptNo - y.attemptNo)
-    .slice(0, limit)
-    .map((a) => ({
-      studentId: a.student.id,
-      student: a.student.name,
-      quiz: a.quiz?.title ?? "—",
-      course: a.quiz?.course?.title ?? null,
-      score: a.score ?? 0,
-      attemptNo: a.attemptNo,
-      takenAt: a.submittedAt ?? a.startedAt,
-    }));
+  return rows.map(toAchiever);
 }
 
 // ── Time spent ─────────────────────────────────────────────────────────────
@@ -635,7 +671,9 @@ export async function getTimeSpentLeaders(
   const lessonWhere: Record<string, unknown> = {};
   const quizWhere: Record<string, unknown> = {};
   if (course) {
-    lessonWhere.lesson = { module: { courseId: course } };
+    // Lesson -> Chapter -> Course. There is no "module" in this schema; the
+    // level between a course and its lessons is a Chapter.
+    lessonWhere.lesson = { chapter: { courseId: course } };
     quizWhere.quiz = { courseId: course };
   }
 
