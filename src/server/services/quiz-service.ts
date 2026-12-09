@@ -688,6 +688,124 @@ export async function deleteQuestions(
   return count;
 }
 
+// ── Duplicate questions ────────────────────────────────────────────────────
+//
+// "Add Remove duplicate questions option here" — on a 200-question mock exam
+// assembled from several imports the same question lands on the paper more
+// than once, and finding those by eye is not work anybody should be doing.
+
+/** How closely two questions have to agree to count as the same one. */
+export type DuplicateMatch = "exact" | "text";
+
+export interface DuplicateGroup {
+  /** The copy that stays: the earliest on the paper. */
+  keepId: string;
+  /** Its text, for the confirmation dialog. */
+  text: string;
+  /** The later copies — what would be removed. */
+  removeIds: string[];
+  /** True if any copy in this group has already been answered by a learner. */
+  hasResponses: boolean;
+}
+
+/**
+ * Text as it should be compared, not as it is stored.
+ *
+ * These papers are imported from spreadsheets and pasted out of Word, so the
+ * same question comes back wrapped differently every time: HTML tags,
+ * non-breaking spaces, smart quotes, a trailing full stop, different case.
+ * None of that makes it a different question, so none of it reaches the key.
+ */
+function normaliseQuestionText(text: string): string {
+  return text
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
+    .replace(/[.;:,\s]+$/, "");
+}
+
+/**
+ * The duplicate sets on a paper.
+ *
+ * "exact" needs the question and its options to agree. That is the safe
+ * reading and the one that catches a paper imported twice. Options compare as
+ * a set, because a shuffled import is still the same question, and each one
+ * carries whether it is correct — so a question whose answer key was
+ * deliberately changed is not quietly treated as a copy of the original.
+ *
+ * "text" needs only the question itself to agree. It will group genuine
+ * variants that share a stem, which is why it is not the default and why the
+ * dialog lists what it would remove before anything happens.
+ *
+ * The keeper is the earliest copy by `order`, so clearing duplicates never
+ * reshuffles the front of the paper.
+ */
+export async function findDuplicateQuestions(
+  quizId: string,
+  match: DuplicateMatch = "exact",
+): Promise<DuplicateGroup[]> {
+  const questions = await prisma.question.findMany({
+    where: { quizId },
+    orderBy: [{ order: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      text: true,
+      type: true,
+      options: { select: { text: true, isCorrect: true } },
+      _count: { select: { responses: true } },
+    },
+  });
+
+  const groups = new Map<string, typeof questions>();
+  for (const q of questions) {
+    const parts = [q.type, normaliseQuestionText(q.text)];
+    if (match === "exact") {
+      parts.push(
+        q.options
+          .map((o) => `${o.isCorrect ? "1" : "0"}:${normaliseQuestionText(o.text)}`)
+          .sort()
+          .join("|"),
+      );
+    }
+    const key = parts.join("\u0000");
+    const held = groups.get(key);
+    if (held) held.push(q);
+    else groups.set(key, [q]);
+  }
+
+  return [...groups.values()]
+    .filter((g) => g.length > 1)
+    .map(([keep, ...rest]) => ({
+      keepId: keep.id,
+      text: keep.text,
+      removeIds: rest.map((q) => q.id),
+      hasResponses: [keep, ...rest].some((q) => q._count.responses > 0),
+    }));
+}
+
+/**
+ * Remove the duplicates, keeping one of each.
+ *
+ * Re-finds them rather than trusting ids from the browser: the dialog may
+ * have been open a while, and deleting a list of ids that were duplicates ten
+ * minutes ago is how a question somebody has since edited disappears.
+ */
+export async function removeDuplicateQuestions(
+  quizId: string,
+  match: DuplicateMatch = "exact",
+): Promise<{ removed: number; groups: number }> {
+  const groups = await findDuplicateQuestions(quizId, match);
+  const ids = groups.flatMap((g) => g.removeIds);
+  if (ids.length === 0) return { removed: 0, groups: 0 };
+
+  const removed = await deleteQuestions(quizId, ids);
+  return { removed, groups: groups.length };
+}
+
 export async function deleteQuiz(id: string, deletedById: string): Promise<void> {
   const existing = await prisma.quiz.findUnique({ where: { id }, select: { id: true } });
   if (!existing) throw AppError.notFound("Quiz not found.");

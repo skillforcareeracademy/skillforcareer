@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CheckSquare,
+  CopyX,
   Loader2,
   Plus,
   Pencil,
@@ -68,6 +69,20 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { QuestionDialog, type EditableQuestion } from "@/components/admin/quizzes/question-dialog";
+
+/** How closely two questions must agree to count as the same one. */
+type DupMatch = "exact" | "text";
+
+/** What the duplicate scan reports back. */
+interface DuplicateScan {
+  match: DupMatch;
+  /** One entry per set of copies, the kept one included in `copies`. */
+  groups: { text: string; copies: number; hasResponses: boolean }[];
+  /** How many questions would actually be removed. */
+  duplicates: number;
+  /** How many of those sets a learner has already answered. */
+  answered: number;
+}
 import { QuizGenerateDialog } from "@/components/admin/quizzes/quiz-generate-dialog";
 import { SampleSheetMenu } from "@/components/shared/sample-sheet-menu";
 import { RelatedContent } from "@/components/shared/related-content";
@@ -172,6 +187,53 @@ export function QuizEditor({
   });
   // How the course list above is narrowed. A view only — nothing is saved,
   // and it starts on whatever the quiz's own course is filed under.
+  /**
+   * "Add Remove duplicate questions option here."
+   *
+   * Two steps, not one: the scan reports what it found and the dialog lists
+   * it, and only then is anything deleted. On a 200-question paper a
+   * one-click "remove duplicates" is a button nobody could safely press.
+   */
+  async function scanDuplicates(match: DupMatch) {
+    setDupMatch(match);
+    setDupScanning(true);
+    setDupOpen(true);
+    setDupFound(null);
+    try {
+      setDupFound(
+        await api.get<DuplicateScan>(
+          `/api/quizzes/${quiz.id}/questions/duplicates?match=${match}`,
+        ),
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : "Couldn't check for duplicates.",
+      );
+      setDupOpen(false);
+    } finally {
+      setDupScanning(false);
+    }
+  }
+
+  async function removeDuplicates() {
+    setDupRemoving(true);
+    try {
+      const res = await api.del<{ message: string; removed: number }>(
+        `/api/quizzes/${quiz.id}/questions/duplicates?match=${dupMatch}`,
+      );
+      toast.success(res.message);
+      setDupOpen(false);
+      setDupFound(null);
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : "Couldn't remove the duplicates.",
+      );
+    } finally {
+      setDupRemoving(false);
+    }
+  }
+
   /** Throw the ticked questions away in one request. */
   async function deletePicked() {
     setBulkDeleting(true);
@@ -206,6 +268,12 @@ export function QuizEditor({
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [confirmBulk, setConfirmBulk] = useState(false);
+  /** The duplicate scan: what it looked for, what it found, where it is up to. */
+  const [dupOpen, setDupOpen] = useState(false);
+  const [dupMatch, setDupMatch] = useState<DupMatch>("exact");
+  const [dupScanning, setDupScanning] = useState(false);
+  const [dupRemoving, setDupRemoving] = useState(false);
+  const [dupFound, setDupFound] = useState<DuplicateScan | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [dialogNonce, setDialogNonce] = useState(0);
@@ -703,6 +771,18 @@ export function QuizEditor({
               </Button>
               <Button
                 variant="outline"
+                onClick={() => scanDuplicates("exact")}
+                disabled={quiz.questions.length < 2 || dupScanning}
+              >
+                {dupScanning ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <CopyX className="size-4" />
+                )}
+                Remove duplicates
+              </Button>
+              <Button
+                variant="outline"
                 onClick={() => {
                   setPicking((on) => !on);
                   setPicked(new Set());
@@ -919,6 +999,123 @@ export function QuizEditor({
               {bulkDeleting && <Loader2 className="size-4 animate-spin" />}
               Delete them
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* The duplicate scan: what it found, before anything is removed. */}
+      <AlertDialog
+        open={dupOpen}
+        onOpenChange={(o) => {
+          if (!dupRemoving) setDupOpen(o);
+        }}
+      >
+        <AlertDialogContent className="max-w-xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {dupScanning
+                ? "Checking for duplicates…"
+                : !dupFound || dupFound.duplicates === 0
+                  ? "No duplicates found"
+                  : `Remove ${dupFound.duplicates} duplicate question${
+                      dupFound.duplicates === 1 ? "" : "s"
+                    }?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {dupScanning ? (
+                <>Reading all {quiz.questions.length} questions on this paper.</>
+              ) : !dupFound || dupFound.duplicates === 0 ? (
+                dupMatch === "exact" ? (
+                  <>
+                    No two questions on this paper have both the same wording and
+                    the same options. If copies were reworded slightly, try
+                    matching on the question text alone.
+                  </>
+                ) : (
+                  <>No two questions on this paper share the same wording.</>
+                )
+              ) : (
+                <>
+                  Found {dupFound.groups.length} question
+                  {dupFound.groups.length === 1 ? "" : "s"} that appear
+                  {dupFound.groups.length === 1 ? "s" : ""} more than once. The
+                  first copy of each stays where it is on the paper; the later
+                  ones go.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {!dupScanning && dupFound && dupFound.duplicates > 0 && (
+            <div className="space-y-3">
+              <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                {dupFound.groups.map((g, i) => (
+                  <li
+                    key={i}
+                    className="bg-muted/50 flex items-start gap-2 rounded-lg px-3 py-2 text-sm"
+                  >
+                    <Badge variant="secondary" className="mt-0.5 shrink-0">
+                      ×{g.copies}
+                    </Badge>
+                    <span className="min-w-0 flex-1 line-clamp-2">
+                      {g.text.replace(/<[^>]*>/g, " ").trim()}
+                    </span>
+                    {g.hasResponses && (
+                      <Badge variant="outline" className="mt-0.5 shrink-0">
+                        answered
+                      </Badge>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {dupFound.answered > 0 && (
+                <p className="text-destructive text-xs">
+                  {dupFound.answered} of these ha
+                  {dupFound.answered === 1 ? "s" : "ve"} already been answered by
+                  a learner. Removing a copy throws those answers away with it.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* The looser pass is offered rather than assumed: it groups
+              questions that merely share wording, which on a coding paper can
+              be two genuinely different questions with the same stem. */}
+          {!dupScanning && (
+            <div className="text-muted-foreground text-xs">
+              Matching on{" "}
+              {dupMatch === "exact" ? "question and options" : "question text only"}.{" "}
+              <button
+                type="button"
+                className="text-foreground underline underline-offset-2"
+                onClick={() =>
+                  void scanDuplicates(dupMatch === "exact" ? "text" : "exact")
+                }
+                disabled={dupRemoving}
+              >
+                {dupMatch === "exact"
+                  ? "Match on the question text alone"
+                  : "Match on question and options"}
+              </button>
+            </div>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={dupRemoving}>
+              {dupFound && dupFound.duplicates > 0 ? "Cancel" : "Close"}
+            </AlertDialogCancel>
+            {dupFound && dupFound.duplicates > 0 && (
+              <AlertDialogAction
+                onClick={(e) => {
+                  e.preventDefault();
+                  void removeDuplicates();
+                }}
+                disabled={dupRemoving}
+              >
+                {dupRemoving && <Loader2 className="size-4 animate-spin" />}
+                Remove {dupFound.duplicates}
+              </AlertDialogAction>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
