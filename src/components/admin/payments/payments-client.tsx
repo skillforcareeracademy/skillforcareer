@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { format } from "date-fns";
 import {
+  Upload,
   Plus,
   MoreHorizontal,
   Trash2,
@@ -34,6 +35,7 @@ import {
 import { PaymentAccountsDialog } from "@/components/admin/payments/payment-accounts-dialog";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { PageHeader } from "@/components/shared/page-header";
+import { PaymentImportDialog } from "@/components/admin/payments/payment-import-dialog";
 import { BulkFeeTermsDialog } from "./bulk-fee-terms-dialog";
 import { StatCards, type StatCard } from "@/components/shared/stat-cards";
 import { Button } from "@/components/ui/button";
@@ -172,6 +174,7 @@ export function PaymentsClient({
   /** "Apply fee terms" across everyone, a batch or a course. */
   const [termsOpen, setTermsOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<PaymentFormInitial | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<PaymentRow | null>(null);
@@ -559,6 +562,10 @@ export function PaymentsClient({
             <Button variant="outline" onClick={() => setTermsOpen(true)}>
               <Scale className="size-4" /> Fee terms
             </Button>
+            {/* "Payment bulk upload ka system bnao." */}
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <Upload className="size-4" /> Bulk upload
+            </Button>
             <Button
               onClick={() => {
                 setEditing(null);
@@ -760,6 +767,12 @@ export function PaymentsClient({
       <PaymentAccountsDialog
         open={accountsOpen}
         onOpenChange={setAccountsOpen}
+      />
+
+      <PaymentImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onDone={() => router.refresh()}
       />
 
       <BulkFeeTermsDialog
