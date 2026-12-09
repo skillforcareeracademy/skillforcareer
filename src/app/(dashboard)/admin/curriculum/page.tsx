@@ -24,7 +24,7 @@ export default async function AdminCurriculumPage() {
     <CurriculumClient
       curriculums={curriculums}
       courses={courses}
-      batches={batches.map((b) => ({ id: b.id, name: b.name, courseTitle: b.courseTitle }))}
+      batches={batches.map((b) => ({ id: b.id, name: b.name, courseId: b.courseId, courseTitle: b.courseTitle }))}
       canManage
     />
   );

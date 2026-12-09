@@ -79,6 +79,7 @@ interface Opt {
 interface BatchOpt {
   id: string;
   name: string;
+  courseId: string;
   courseTitle: string;
 }
 
@@ -651,7 +652,17 @@ export function CurriculumClient({
               label="Batches this is for"
               emptyMeans="No batch chosen — the courses above decide who sees it."
               searchPlaceholder="Search batches…"
-              options={batches.map((b) => ({ id: b.id, label: b.name, hint: b.courseTitle }))}
+              // Once a course is chosen, only its batches are offered — picking a
+              // batch from an unrelated course was the confusing part. Anything
+              // already selected stays visible so a course change can't orphan it.
+              options={batches
+                .filter(
+                  (b) =>
+                    form.courseIds.length === 0 ||
+                    form.courseIds.includes(b.courseId) ||
+                    form.batchIds.includes(b.id),
+                )
+                .map((b) => ({ id: b.id, label: b.name, hint: b.courseTitle }))}
               selected={form.batchIds}
               onChange={(ids) => setForm((f) => ({ ...f, batchIds: ids }))}
               maxHeight="11rem"

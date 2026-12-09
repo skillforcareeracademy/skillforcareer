@@ -226,6 +226,15 @@ async function writeTabs(
   curriculumId: string,
   tabs: CurriculumInput["tabs"],
 ): Promise<void> {
+  // Break the parent/child links before removing the rows. The tabs form a
+  // self-referencing tree (CurriculumTabTree), and with relationMode="prisma"
+  // a plain deleteMany of a tree is refused — "would violate the required
+  // relation" — because a child still points at a parent mid-delete. Nulling
+  // every parentId first turns the tree into a flat list that deletes cleanly.
+  await prisma.curriculumTab.updateMany({
+    where: { curriculumId, parentId: { not: null } },
+    data: { parentId: null },
+  });
   await prisma.curriculumTab.deleteMany({ where: { curriculumId } });
   if (tabs.length === 0) return;
 
