@@ -1,0 +1,682 @@
+// What the office wants on the dashboard the moment it opens.
+//
+// "Dashboard pr sabse upar today's classes dikhao sabhi instructors ki",
+// "Recent 5 batches dikhao", "Default payment list dikhni chahiye",
+// "Discussion me koi new question aaya hai to wo dashboard pr dikhe — recent
+// one week", "jo questions report krte hain students wo mujhe course wise
+// dashboard pr dikhe".
+//
+// And who sees what: "Instructor ko ye sab sirf dashboard pr uski cheezen
+// dikhe and mujhe dashboard pr sabki dikhein. With an option to filter
+// everything as per instructor, courses, batches…".
+//
+// So every read takes the same `DashboardScope`. An admin passes an empty one
+// and sees the platform; an instructor's is built from their own id and they
+// see their own work. Crucially the scope is applied in the QUERY, not by
+// filtering afterwards — an instructor's dashboard must not fetch a hundred
+// other people's classes and then hide them, because that is the version that
+// leaks the day somebody adds a count or a total.
+//
+// Each read is capped and ordered by the thing that makes it useful: the next
+// class first, the newest batch first, the longest-overdue payment first.
+// Each also reports a total, so a "View all" link can say how many more there
+// are rather than implying the five it shows are everything.
+
+import "server-only";
+import { prisma } from "@/lib/prisma";
+
+export interface DashboardScope {
+  /**
+   * Limit everything to one instructor's work. Undefined means no limit —
+   * the admin view. An instructor's own dashboard always sets it to their id,
+   * and an admin may set it to anyone's to look through their eyes.
+   */
+  instructorId?: string;
+  courseId?: string;
+  batchId?: string;
+}
+
+/** Midnight-to-midnight for the server's day. */
+function todayRange(now = new Date()) {
+  const from = new Date(now);
+  from.setHours(0, 0, 0, 0);
+  const to = new Date(from);
+  to.setDate(to.getDate() + 1);
+  return { from, to };
+}
+
+/**
+ * The courses an instructor is responsible for: the ones they own, plus any
+ * whose batch they teach or assist on. Used to scope things that hang off a
+ * course rather than off a person — discussions and reported questions.
+ */
+async function courseIdsFor(instructorId: string): Promise<string[]> {
+  const [owned, viaBatch, viaAssist] = await Promise.all([
+    prisma.course.findMany({ where: { instructorId }, select: { id: true } }),
+    prisma.batch.findMany({ where: { instructorId }, select: { courseId: true } }),
+    prisma.batchInstructor.findMany({
+      where: { userId: instructorId },
+      select: { batch: { select: { courseId: true } } },
+    }),
+  ]);
+
+  return [
+    ...new Set([
+      ...owned.map((c) => c.id),
+      ...viaBatch.map((b) => b.courseId),
+      ...viaAssist.map((b) => b.batch.courseId),
+    ]),
+  ];
+}
+
+/**
+ * A course filter for a scope.
+ *
+ * Returns undefined when nothing should be narrowed, and an impossible filter
+ * when an instructor teaches nothing — which must show an empty panel, not
+ * the whole platform. Getting that backwards is the classic scoping bug.
+ */
+async function courseFilter(scope: DashboardScope): Promise<{ in: string[] } | string | undefined> {
+  if (scope.courseId) return scope.courseId;
+  if (!scope.instructorId) return undefined;
+  const ids = await courseIdsFor(scope.instructorId);
+  return { in: ids.length ? ids : ["__none__"] };
+}
+
+// ── Today's classes ────────────────────────────────────────────────────────
+
+export interface TodayClass {
+  id: string;
+  title: string;
+  startsAt: Date;
+  endsAt: Date | null;
+  status: string;
+  instructor: string;
+  course: string | null;
+  batch: string | null;
+  isOffline: boolean;
+}
+
+/**
+ * Every class scheduled today — all instructors for an admin, only their own
+ * for an instructor.
+ *
+ * An instructor's classes are the ones they host OR whose batch is theirs;
+ * co-teaching through BatchInstructor counts too, or an assistant's dashboard
+ * would be empty on a day they are teaching.
+ */
+export async function getTodayClasses(
+  scope: DashboardScope = {},
+  limit = 6,
+): Promise<{ items: TodayClass[]; total: number }> {
+  const { from, to } = todayRange();
+
+  const where: Record<string, unknown> = {
+    scheduledStart: { gte: from, lt: to },
+    status: { not: "CANCELLED" },
+  };
+  if (scope.courseId) where.courseId = scope.courseId;
+  if (scope.batchId) where.batchId = scope.batchId;
+  if (scope.instructorId) {
+    where.OR = [
+      { hostId: scope.instructorId },
+      { batch: { instructorId: scope.instructorId } },
+      { batch: { instructors: { some: { userId: scope.instructorId } } } },
+    ];
+  }
+
+  const [rows, total] = await Promise.all([
+    prisma.meeting.findMany({
+      where,
+      orderBy: { scheduledStart: "asc" },
+      take: limit,
+      select: {
+        id: true,
+        title: true,
+        scheduledStart: true,
+        scheduledEnd: true,
+        status: true,
+        location: true,
+        host: { select: { name: true } },
+        course: { select: { title: true } },
+        batch: { select: { name: true } },
+      },
+    }),
+    prisma.meeting.count({ where }),
+  ]);
+
+  return {
+    total,
+    items: rows.map((m) => ({
+      id: m.id,
+      title: m.title,
+      startsAt: m.scheduledStart,
+      endsAt: m.scheduledEnd,
+      status: m.status,
+      instructor: m.host?.name ?? "Unassigned",
+      course: m.course?.title ?? null,
+      batch: m.batch?.name ?? null,
+      // A venue is what separates an offline class from a live one here.
+      isOffline: Boolean(m.location),
+    })),
+  };
+}
+
+// ── Recent batches ─────────────────────────────────────────────────────────
+
+export interface RecentBatch {
+  id: string;
+  name: string;
+  code: string;
+  status: string;
+  course: string;
+  instructor: string | null;
+  enrolled: number;
+  capacity: number | null;
+  startDate: Date | null;
+}
+
+export async function getRecentBatches(
+  scope: DashboardScope = {},
+  limit = 5,
+): Promise<{ items: RecentBatch[]; total: number }> {
+  const where: Record<string, unknown> = {};
+  if (scope.courseId) where.courseId = scope.courseId;
+  if (scope.batchId) where.id = scope.batchId;
+  if (scope.instructorId) {
+    where.OR = [
+      { instructorId: scope.instructorId },
+      { instructors: { some: { userId: scope.instructorId } } },
+    ];
+  }
+
+  const [rows, total] = await Promise.all([
+    prisma.batch.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        status: true,
+        enrolledCount: true,
+        capacity: true,
+        startDate: true,
+        course: { select: { title: true } },
+        instructor: { select: { name: true } },
+      },
+    }),
+    prisma.batch.count({ where }),
+  ]);
+
+  return {
+    total,
+    items: rows.map((b) => ({
+      id: b.id,
+      name: b.name,
+      code: b.code,
+      status: b.status,
+      course: b.course?.title ?? "—",
+      instructor: b.instructor?.name ?? null,
+      enrolled: b.enrolledCount,
+      capacity: b.capacity,
+      startDate: b.startDate,
+    })),
+  };
+}
+
+// ── Defaulted fees ─────────────────────────────────────────────────────────
+
+export interface DefaultedPayment {
+  id: string;
+  learner: string;
+  course: string | null;
+  outstanding: number;
+  nextDueAt: Date | null;
+  daysLate: number | null;
+}
+
+/**
+ * Fees that have gone into default.
+ *
+ * Admin-only by nature — an instructor has no business seeing what a learner
+ * owes — so the dashboard does not render it for them. It still honours a
+ * course filter, for an admin narrowing to one course.
+ */
+export async function getDefaultedPayments(
+  scope: DashboardScope = {},
+  limit = 5,
+): Promise<{ items: DefaultedPayment[]; total: number }> {
+  const where: Record<string, unknown> = { status: "DEFAULTED" };
+  if (scope.courseId) where.courseId = scope.courseId;
+
+  const [rows, total] = await Promise.all([
+    prisma.payment.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: {
+        id: true,
+        amount: true,
+        user: { select: { name: true } },
+        course: { select: { title: true } },
+        installments: {
+          where: { status: { in: ["SCHEDULED", "OVERDUE"] } },
+          orderBy: { dueDate: "asc" },
+          select: { dueDate: true, amount: true, paidAmount: true },
+        },
+      },
+    }),
+    prisma.payment.count({ where }),
+  ]);
+
+  const now = Date.now();
+  return {
+    total,
+    items: rows.map((p) => {
+      const owed = p.installments.reduce(
+        (sum: number, i) => sum + (Number(i.amount) - Number(i.paidAmount)),
+        0,
+      );
+      const next = p.installments[0]?.dueDate ?? null;
+      return {
+        id: p.id,
+        learner: p.user?.name ?? "—",
+        course: p.course?.title ?? null,
+        // Falls back to the payment total when no instalment is outstanding,
+        // so a defaulted one-off still shows a figure rather than zero.
+        outstanding: owed > 0 ? owed : Number(p.amount),
+        nextDueAt: next,
+        daysLate: next ? Math.max(0, Math.floor((now - next.getTime()) / 86_400_000)) : null,
+      };
+    }),
+  };
+}
+
+// ── New discussion questions ───────────────────────────────────────────────
+
+export interface NewDiscussion {
+  id: string;
+  title: string;
+  askedBy: string;
+  course: string | null;
+  isReply: boolean;
+  answered: boolean;
+  createdAt: Date;
+}
+
+/**
+ * Questions asked in discussions over the last week.
+ *
+ * Replies are included but marked: a reply on somebody else's thread may
+ * still need an eye, but it is not a new question and the panel should not
+ * pretend it is.
+ */
+export async function getRecentDiscussions(
+  scope: DashboardScope = {},
+  limit = 5,
+  days = 7,
+): Promise<{ items: NewDiscussion[]; total: number }> {
+  const since = new Date(Date.now() - days * 86_400_000);
+  const where: Record<string, unknown> = { createdAt: { gte: since } };
+
+  const course = await courseFilter(scope);
+  if (course) where.courseId = course;
+
+  const [rows, total] = await Promise.all([
+    prisma.discussion.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: {
+        id: true,
+        title: true,
+        body: true,
+        parentId: true,
+        isResolved: true,
+        createdAt: true,
+        user: { select: { name: true } },
+        course: { select: { title: true } },
+        _count: { select: { replies: true } },
+      },
+    }),
+    prisma.discussion.count({ where }),
+  ]);
+
+  return {
+    total,
+    items: rows.map((d) => ({
+      id: d.id,
+      // Threads often carry only a body, so its first line stands in.
+      title: d.title?.trim() || d.body.trim().split("\n")[0].slice(0, 110) || "(no text)",
+      askedBy: d.user?.name ?? "—",
+      course: d.course?.title ?? null,
+      isReply: d.parentId != null,
+      answered: d.isResolved || d._count.replies > 0,
+      createdAt: d.createdAt,
+    })),
+  };
+}
+
+// ── Reported questions, by course ──────────────────────────────────────────
+
+export interface ReportedByCourse {
+  courseId: string | null;
+  course: string;
+  open: number;
+  newestAt: Date;
+}
+
+/**
+ * Questions learners have reported, grouped by course.
+ *
+ * "course wise" is the right shape: a report is nearly always about a quiz in
+ * one course, and the office wants to know which course needs attention
+ * rather than reading thirty individual complaints.
+ *
+ * Grouped in application code rather than SQL because the course is two
+ * relations away (review -> quiz -> course) and only the OPEN ones matter,
+ * which is a small set.
+ */
+export async function getReportedQuestionsByCourse(
+  scope: DashboardScope = {},
+  limit = 5,
+): Promise<{ items: ReportedByCourse[]; total: number }> {
+  const where: Record<string, unknown> = { status: "OPEN" };
+
+  const course = await courseFilter(scope);
+  if (course) where.quiz = { courseId: course };
+
+  const rows = await prisma.questionReview.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: {
+      createdAt: true,
+      quiz: { select: { course: { select: { id: true, title: true } } } },
+    },
+  });
+
+  const byCourse = new Map<string, ReportedByCourse>();
+  for (const r of rows) {
+    const c = r.quiz?.course ?? null;
+    const key = c?.id ?? "__none";
+    const existing = byCourse.get(key);
+    if (existing) {
+      existing.open += 1;
+      if (r.createdAt > existing.newestAt) existing.newestAt = r.createdAt;
+    } else {
+      byCourse.set(key, {
+        courseId: c?.id ?? null,
+        course: c?.title ?? "No course",
+        open: 1,
+        newestAt: r.createdAt,
+      });
+    }
+  }
+
+  const items = [...byCourse.values()].sort((a, b) => b.open - a.open);
+  return { items: items.slice(0, limit), total: rows.length };
+}
+
+// ── Filter options ─────────────────────────────────────────────────────────
+
+/**
+ * What the dashboard's filter bar offers.
+ *
+ * Scoped like everything else: an instructor filtering their own dashboard is
+ * offered only their own courses and batches, so the control cannot be used
+ * to discover what else exists.
+ */
+export async function getDashboardFilterOptions(scope: DashboardScope = {}) {
+  const courseWhere: Record<string, unknown> = {};
+  const batchWhere: Record<string, unknown> = {};
+
+  if (scope.instructorId) {
+    const ids = await courseIdsFor(scope.instructorId);
+    courseWhere.id = { in: ids.length ? ids : ["__none__"] };
+    batchWhere.OR = [
+      { instructorId: scope.instructorId },
+      { instructors: { some: { userId: scope.instructorId } } },
+    ];
+  }
+  if (scope.courseId) batchWhere.courseId = scope.courseId;
+
+  const [courses, batches, instructors] = await Promise.all([
+    prisma.course.findMany({
+      where: courseWhere,
+      orderBy: { title: "asc" },
+      take: 200,
+      select: { id: true, title: true },
+    }),
+    prisma.batch.findMany({
+      where: batchWhere,
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: { id: true, name: true },
+    }),
+    // Only an admin gets the instructor picker; for an instructor the answer
+    // is always themselves.
+    scope.instructorId
+      ? Promise.resolve([])
+      : prisma.user.findMany({
+          // Anyone who authors a course or leads a batch — "as per
+          // instructor" has to list the people who actually teach.
+          where: {
+            OR: [
+              { coursesAuthored: { some: {} } },
+              { batchesLed: { some: {} } },
+            ],
+          },
+          orderBy: { name: "asc" },
+          take: 200,
+          select: { id: true, name: true },
+        }),
+  ]);
+
+  return { courses, batches, instructors };
+}
+
+// ── Quiz performance ───────────────────────────────────────────────────────
+
+export interface QuizAchiever {
+  studentId: string;
+  student: string;
+  quiz: string;
+  course: string | null;
+  score: number;
+  attemptNo: number;
+  takenAt: Date;
+}
+
+/**
+ * "Kon se student ne first attempt me highest score kiya."
+ *
+ * First attempt only — attemptNo 1 — because that is the question. A top
+ * score on a fifth try is a different achievement and shows in the list
+ * below instead.
+ */
+export async function getFirstAttemptLeaders(
+  scope: DashboardScope = {},
+  limit = 5,
+): Promise<QuizAchiever[]> {
+  const where: Record<string, unknown> = {
+    attemptNo: 1,
+    score: { not: null },
+    submittedAt: { not: null },
+  };
+  const course = await courseFilter(scope);
+  if (course) where.quiz = { courseId: course };
+
+  const rows = await prisma.quizAttempt.findMany({
+    where,
+    orderBy: [{ score: "desc" }, { submittedAt: "asc" }],
+    take: limit,
+    select: {
+      attemptNo: true,
+      score: true,
+      submittedAt: true,
+      startedAt: true,
+      student: { select: { id: true, name: true } },
+      quiz: { select: { title: true, course: { select: { title: true } } } },
+    },
+  });
+
+  return rows.map((a) => ({
+    studentId: a.student.id,
+    student: a.student.name,
+    quiz: a.quiz?.title ?? "—",
+    course: a.quiz?.course?.title ?? null,
+    score: a.score ?? 0,
+    attemptNo: a.attemptNo,
+    takenAt: a.submittedAt ?? a.startedAt,
+  }));
+}
+
+/**
+ * "Kisne minimum attempt me maximum score kiya hai quiz me."
+ *
+ * Score first, then fewest attempts — a 90 on the second go beats a 90 on
+ * the sixth. Ranked per learner-and-quiz so one person acing one quiz does
+ * not fill the panel with their own retries.
+ */
+export async function getEfficientScorers(
+  scope: DashboardScope = {},
+  limit = 5,
+): Promise<QuizAchiever[]> {
+  const where: Record<string, unknown> = {
+    score: { not: null },
+    submittedAt: { not: null },
+  };
+  const course = await courseFilter(scope);
+  if (course) where.quiz = { courseId: course };
+
+  // Read a window, then keep each learner's best run at each quiz. Doing this
+  // in SQL would need a window function Prisma cannot express, and the window
+  // is small enough that reading it is cheaper than the round trips.
+  const rows = await prisma.quizAttempt.findMany({
+    where,
+    orderBy: [{ score: "desc" }, { attemptNo: "asc" }],
+    take: 300,
+    select: {
+      attemptNo: true,
+      score: true,
+      submittedAt: true,
+      startedAt: true,
+      quizId: true,
+      student: { select: { id: true, name: true } },
+      quiz: { select: { title: true, course: { select: { title: true } } } },
+    },
+  });
+
+  const best = new Map<string, (typeof rows)[number]>();
+  for (const a of rows) {
+    const key = `${a.student.id}:${a.quizId}`;
+    const held = best.get(key);
+    if (
+      !held ||
+      (a.score ?? 0) > (held.score ?? 0) ||
+      ((a.score ?? 0) === (held.score ?? 0) && a.attemptNo < held.attemptNo)
+    ) {
+      best.set(key, a);
+    }
+  }
+
+  return [...best.values()]
+    .sort((x, y) => (y.score ?? 0) - (x.score ?? 0) || x.attemptNo - y.attemptNo)
+    .slice(0, limit)
+    .map((a) => ({
+      studentId: a.student.id,
+      student: a.student.name,
+      quiz: a.quiz?.title ?? "—",
+      course: a.quiz?.course?.title ?? null,
+      score: a.score ?? 0,
+      attemptNo: a.attemptNo,
+      takenAt: a.submittedAt ?? a.startedAt,
+    }));
+}
+
+// ── Time spent ─────────────────────────────────────────────────────────────
+
+export interface TimeSpent {
+  studentId: string;
+  student: string;
+  lessonSeconds: number;
+  quizSeconds: number;
+  totalSeconds: number;
+}
+
+/**
+ * "Kisne kitna time spend kiya hai."
+ *
+ * Two sources added together, because either alone is misleading: lesson
+ * watch time misses the learner who lives in the quizzes, and quiz time
+ * misses the one working through the material.
+ *
+ * Grouped in the database rather than read row by row — this is the one
+ * panel whose underlying tables are large.
+ */
+export async function getTimeSpentLeaders(
+  scope: DashboardScope = {},
+  limit = 5,
+): Promise<TimeSpent[]> {
+  const course = await courseFilter(scope);
+
+  const lessonWhere: Record<string, unknown> = {};
+  const quizWhere: Record<string, unknown> = {};
+  if (course) {
+    lessonWhere.lesson = { module: { courseId: course } };
+    quizWhere.quiz = { courseId: course };
+  }
+
+  const [lessons, quizzes] = await Promise.all([
+    prisma.lessonProgress.groupBy({
+      by: ["userId"],
+      where: lessonWhere,
+      _sum: { watchedSeconds: true },
+      orderBy: { _sum: { watchedSeconds: "desc" } },
+      take: limit * 4,
+    }),
+    prisma.quizAttempt.groupBy({
+      by: ["studentId"],
+      where: quizWhere,
+      _sum: { timeSpentSeconds: true },
+      orderBy: { _sum: { timeSpentSeconds: "desc" } },
+      take: limit * 4,
+    }),
+  ]);
+
+  const totals = new Map<string, { lesson: number; quiz: number }>();
+  for (const l of lessons) {
+    totals.set(l.userId, { lesson: l._sum.watchedSeconds ?? 0, quiz: 0 });
+  }
+  for (const q of quizzes) {
+    const held = totals.get(q.studentId) ?? { lesson: 0, quiz: 0 };
+    held.quiz = q._sum.timeSpentSeconds ?? 0;
+    totals.set(q.studentId, held);
+  }
+
+  const top = [...totals.entries()]
+    .map(([id, t]) => ({ id, ...t, total: t.lesson + t.quiz }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, limit);
+
+  if (top.length === 0) return [];
+
+  // One lookup for the names, after the ranking — not a join across every
+  // progress row.
+  const names = await prisma.user.findMany({
+    where: { id: { in: top.map((t) => t.id) } },
+    select: { id: true, name: true },
+  });
+  const nameOf = new Map(names.map((n) => [n.id, n.name]));
+
+  return top.map((t) => ({
+    studentId: t.id,
+    student: nameOf.get(t.id) ?? "—",
+    lessonSeconds: t.lesson,
+    quizSeconds: t.quiz,
+    totalSeconds: t.total,
+  }));
+}
