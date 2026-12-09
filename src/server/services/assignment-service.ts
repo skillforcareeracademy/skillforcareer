@@ -62,7 +62,18 @@ export async function listAssignmentsAdmin(q: AssignmentListQuery) {
   if (q.needsGrading) {
     and.push({ submissions: { some: { status: { in: ["SUBMITTED", "LATE"] } } } });
   }
-  if (q.instructorId) and.push({ course: { instructorId: q.instructorId } });
+  if (q.instructorId) {
+    // Same reading of "whose" as the quiz list, which this sat out of step
+    // with: a paper is an instructor's if they wrote it OR if it belongs to a
+    // course they run. Matching on the course alone hid every assignment that
+    // has no course yet from the person who created it.
+    and.push({
+      OR: [
+        { createdById: q.instructorId },
+        { course: { instructorId: q.instructorId } },
+      ],
+    });
+  }
   const where: Prisma.AssignmentWhereInput = and.length ? { AND: and } : {};
 
   const [total, rows] = await Promise.all([

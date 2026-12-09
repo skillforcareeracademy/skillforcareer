@@ -126,6 +126,8 @@ interface Query {
   dueFrom?: string;
   dueTo?: string;
   needsGrading?: boolean;
+  /** Scope to one instructor's courses. */
+  instructorId?: string;
   view?: string;
 }
 interface Opt {
@@ -220,6 +222,7 @@ export function AssignmentsClient({
   courses,
   batches,
   students,
+  instructors = [],
   basePath = "/admin/assignments",
   canExport = true,
 }: {
@@ -230,6 +233,11 @@ export function AssignmentsClient({
   courses: Opt[];
   batches: BatchOpt[];
   students: StudentOpt[];
+  /**
+   * Who the office may narrow the list to. Empty on an instructor's own
+   * page, where the answer is always themselves.
+   */
+  instructors?: { id: string; name: string }[];
   /** Instructors may import a question paper but not download the answer key. */
   /** Where this copy lives, so its links stay inside admin or instructor. */
   basePath?: string;
@@ -274,6 +282,7 @@ export function AssignmentsClient({
         from: query.dueFrom,
         to: query.dueTo,
         grading: query.needsGrading ? "pending" : undefined,
+        instructor: query.instructorId,
         view: query.view,
         page: query.page,
         ...next,
@@ -286,6 +295,7 @@ export function AssignmentsClient({
       if (merged.from) p.set("from", String(merged.from));
       if (merged.to) p.set("to", String(merged.to));
       if (merged.grading) p.set("grading", String(merged.grading));
+      if (merged.instructor) p.set("instructor", String(merged.instructor));
       if (merged.page && Number(merged.page) > 1)
         p.set("page", String(merged.page));
       const qs = p.toString();
@@ -824,6 +834,36 @@ export function AssignmentsClient({
                   ))}
                 </SelectContent>
               </Select>
+              {instructors.length > 0 && (
+                <Select
+                  value={query.instructorId ?? ALL}
+                  onValueChange={(v) =>
+                    setParams({
+                      instructor: !v || v === ALL ? undefined : String(v),
+                      page: 1,
+                    })
+                  }
+                >
+                  <SelectTrigger className="flex-1 sm:w-44">
+                    <SelectValue>
+                      {(v) =>
+                        !v || v === ALL
+                          ? "All instructors"
+                          : (instructors.find((x) => x.id === v)?.name ??
+                            "Instructor")
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL}>All instructors</SelectItem>
+                    {instructors.map((x) => (
+                      <SelectItem key={x.id} value={x.id}>
+                        {x.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               <Select
                 value={query.type ?? ALL}
                 onValueChange={(v) =>

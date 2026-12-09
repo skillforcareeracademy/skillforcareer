@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth/require";
 import { ROLES } from "@/config/roles";
+import { listInstructors } from "@/server/services/batch-service";
 import {
   listQuizzesAdmin,
   quizStats,
@@ -43,6 +44,10 @@ export default async function QuizzesPage({
     subCategoryId: str(sp.sub),
     difficulty: str(sp.difficulty),
     quizType: str(sp.type),
+    // "filter everything as per instructor" — the service already knows
+    // how to scope a list to one instructor; this is the admin's way of
+    // asking for it.
+    ownerId: str(sp.instructor),
     sort: str(sp.sort),
     view: str(sp.view),
   };
@@ -52,14 +57,22 @@ export default async function QuizzesPage({
   // order the learners get are never out of step.
   await Promise.all([backfillQuizSequences(), backfillQuizNumbers()]);
 
-  const [{ quizzes, total }, stats, courses, batches, categories, groups] =
-    await Promise.all([
+  const [
+    { quizzes, total },
+    stats,
+    courses,
+    batches,
+    categories,
+    groups,
+    instructors,
+  ] = await Promise.all([
     listQuizzesAdmin(query),
     quizStats(),
     listCoursesForSelect(),
     listBatchesForSelect(),
     listQuizCategoryOptions(),
     groupOptions("QUIZ"),
+    listInstructors(),
   ]);
 
   return (
@@ -68,6 +81,7 @@ export default async function QuizzesPage({
       total={total}
       query={query}
       stats={stats}
+      instructors={instructors}
       courses={courses}
       batches={batches}
       categories={categories}

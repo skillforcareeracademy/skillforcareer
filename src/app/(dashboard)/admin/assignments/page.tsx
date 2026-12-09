@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth/require";
 import { ROLES } from "@/config/roles";
+import { listInstructors } from "@/server/services/batch-service";
 import {
   listAssignmentsAdmin,
   assignmentStats,
@@ -36,6 +37,9 @@ export default async function AssignmentsPage({
     dueFrom: str(sp.from),
     dueTo: str(sp.to),
     needsGrading: str(sp.grading) === "pending",
+    // "filter everything as per instructor" — listAssignmentsAdmin already
+    // scopes to one instructor's courses; this exposes it to the office.
+    instructorId: str(sp.instructor),
     view: str(sp.view),
   };
 
@@ -43,13 +47,15 @@ export default async function AssignmentsPage({
   // table is what the assignment actually carries.
   await backfillAssignmentNumbers();
 
-  const [{ assignments, total }, stats, courses, batches, students] = await Promise.all([
-    listAssignmentsAdmin(query),
-    assignmentStats(),
-    listCoursesForSelect(),
-    listBatchesForSelect(),
-    listStudentsForSelect(),
-  ]);
+  const [{ assignments, total }, stats, courses, batches, students, instructors] =
+    await Promise.all([
+      listAssignmentsAdmin(query),
+      assignmentStats(),
+      listCoursesForSelect(),
+      listBatchesForSelect(),
+      listStudentsForSelect(),
+      listInstructors(),
+    ]);
 
   return (
     <AssignmentsClient
@@ -57,6 +63,7 @@ export default async function AssignmentsPage({
       total={total}
       query={query}
       stats={stats}
+      instructors={instructors}
       courses={courses}
       batches={batches}
       students={students}

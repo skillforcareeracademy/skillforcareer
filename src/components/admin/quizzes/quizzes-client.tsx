@@ -135,6 +135,8 @@ interface Query {
   subCategoryId?: string;
   difficulty?: string;
   quizType?: string;
+  /** Scope to one instructor's quizzes. */
+  ownerId?: string;
   sort?: string;
   /** "folders" or the table. Kept in the URL so the page can load them all. */
   view?: string;
@@ -168,6 +170,7 @@ export function QuizzesClient({
   batches,
   categories = [],
   groups = [],
+  instructors = [],
   basePath = "/admin/quizzes",
 }: {
   quizzes: QuizRow[];
@@ -180,6 +183,12 @@ export function QuizzesClient({
   categories?: CategoryOpt[];
   /** The shared folder tree, for narrowing an export to one shelf. */
   groups?: GroupOption[];
+  /**
+   * Who the office may narrow the list to. Empty on an instructor's own
+   * page, where the answer is always themselves and the picker would only
+   * let them enumerate their colleagues.
+   */
+  instructors?: { id: string; name: string }[];
   basePath?: string;
 }) {
   const router = useRouter();
@@ -253,6 +262,7 @@ export function QuizzesClient({
         sub: query.subCategoryId,
         difficulty: query.difficulty,
         type: query.quizType,
+        instructor: query.ownerId,
         sort: query.sort,
         view: query.view,
         page: query.page,
@@ -267,6 +277,7 @@ export function QuizzesClient({
       if (merged.sub) p.set("sub", String(merged.sub));
       if (merged.difficulty) p.set("difficulty", String(merged.difficulty));
       if (merged.type) p.set("type", String(merged.type));
+      if (merged.instructor) p.set("instructor", String(merged.instructor));
       if (merged.sort) p.set("sort", String(merged.sort));
       if (merged.view) p.set("view", String(merged.view));
       if (merged.page && Number(merged.page) > 1)
@@ -1015,6 +1026,36 @@ export function QuizzesClient({
               />
             </form>
             <div className="flex flex-wrap gap-2">
+              {instructors.length > 0 && (
+                <Select
+                  value={query.ownerId ?? ALL}
+                  onValueChange={(v) =>
+                    setParams({
+                      instructor: !v || v === ALL ? undefined : String(v),
+                      page: 1,
+                    })
+                  }
+                >
+                  <SelectTrigger className="flex-1 sm:w-44">
+                    <SelectValue>
+                      {(v) =>
+                        !v || v === ALL
+                          ? "All instructors"
+                          : (instructors.find((i) => i.id === v)?.name ??
+                            "Instructor")
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL}>All instructors</SelectItem>
+                    {instructors.map((i) => (
+                      <SelectItem key={i.id} value={i.id}>
+                        {i.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               <Select
                 value={query.status ?? ALL}
                 onValueChange={(v) =>

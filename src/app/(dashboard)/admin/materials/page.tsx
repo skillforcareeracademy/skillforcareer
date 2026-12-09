@@ -7,21 +7,41 @@ import {
   materialStats,
 } from "@/server/services/study-material-service";
 import { groupOptions } from "@/server/services/content-group-service";
+import { listInstructors } from "@/server/services/batch-service";
 import { MaterialsClient } from "@/components/admin/materials/materials-client";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Study material" };
 
+function str(v: string | string[] | undefined): string | undefined {
+  return typeof v === "string" && v.length ? v : undefined;
+}
+
 /** The academy's reading library. Instructors see their own courses' and batches'. */
-export default async function MaterialsPage() {
+export default async function MaterialsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireApiPermission(PERMISSIONS.MANAGE_MATERIAL);
   const staff = user.roles.some((r) => r === ROLES.SUPER_ADMIN || r === ROLES.ADMIN);
-  const ownerId = staff ? undefined : user.id;
+  const sp = await searchParams;
 
-  const [materials, stats, groups, batches] = await Promise.all([
+  /**
+   * Whose library this is.
+   *
+   * "Filter everything as per instructor" — the office may look through one
+   * instructor's eyes by naming them in the URL. An instructor's own id
+   * always wins, so the parameter can narrow what staff see but can never
+   * widen what anybody else does.
+   */
+  const ownerId = staff ? str(sp.instructor) : user.id;
+
+  const [materials, stats, groups, instructors, batches] = await Promise.all([
     listMaterials({ sort: "sequence" }, ownerId),
     materialStats(ownerId),
     groupOptions("MATERIAL"),
+    staff ? listInstructors() : Promise.resolve([]),
     prisma.batch.findMany({
       where: ownerId
         ? { OR: [{ instructorId: ownerId }, { associates: { some: { userId: ownerId } } }] }
@@ -57,6 +77,8 @@ export default async function MaterialsPage() {
       stats={stats}
       groups={groups}
       courses={courses}
+      instructors={instructors}
+      instructorId={staff ? str(sp.instructor) : undefined}
       batches={batches}
       basePath="/admin"
     />

@@ -179,6 +179,8 @@ export function MaterialsClient({
   groups,
   courses,
   batches,
+  instructors = [],
+  instructorId,
   basePath,
 }: {
   materials: MaterialRow[];
@@ -186,6 +188,13 @@ export function MaterialsClient({
   groups: GroupOption[];
   courses: CourseOption[];
   batches: BatchOption[];
+  /**
+   * Who the office may look through. Empty on an instructor's own page —
+   * there the library is always theirs.
+   */
+  instructors?: { id: string; name: string }[];
+  /** The instructor currently being looked at, from the URL. */
+  instructorId?: string;
   /** "/admin" or "/instructor" — the panel this is mounted in. */
   basePath: string;
 }) {
@@ -1065,6 +1074,40 @@ export function MaterialsClient({
               value={category === ALL ? null : category}
               onChange={(next) => setCategory(next ?? ALL)}
             />
+            {/*
+              Whose library. Unlike the filters beside it this one reloads
+              the page: the list is fetched already scoped to an owner, so
+              narrowing it is a question for the server, not for the rows
+              that are already here.
+            */}
+            {instructors.length > 0 && (
+              <Select
+                value={instructorId ?? ALL}
+                onValueChange={(v) => {
+                  const id = !v || v === ALL ? undefined : String(v);
+                  router.push(id ? `${basePath}/materials?instructor=${id}` : `${basePath}/materials`);
+                }}
+              >
+                <SelectTrigger className="w-full sm:w-52">
+                  <SelectValue placeholder="All instructors">
+                    {(v) =>
+                      !v || v === ALL
+                        ? "All instructors"
+                        : (instructors.find((i) => i.id === v)?.name ??
+                          "Instructor")
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>All instructors</SelectItem>
+                  {instructors.map((i) => (
+                    <SelectItem key={i.id} value={i.id}>
+                      {i.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             {/* The two filters the academy said were missing here. */}
             <Select value={course} onValueChange={(v) => setCourse(String(v))}>
               <SelectTrigger className="w-full sm:w-56">
