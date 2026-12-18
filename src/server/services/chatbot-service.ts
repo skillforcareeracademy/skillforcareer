@@ -30,7 +30,7 @@ import { answerFromKnowledge, searchKnowledge } from "./chat-knowledge-service";
  */
 
 const MEMO_KEY = "chatbot:intents";
-const TTL_MS = 60_000;
+const TTL_MS = 1_800_000; // 30 min — cleared on save, single-process, so the TTL only bounds a rare bypass
 
 export function invalidateChatbot(): void {
   clearMemo(MEMO_KEY);

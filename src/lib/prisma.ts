@@ -46,6 +46,42 @@ const globalForPrisma = globalThis as unknown as {
 export const prisma: PrismaClientSingleton =
   globalForPrisma.prisma ?? createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+// Cache on `globalThis` in EVERY environment, not just dev. Next compiles route
+// handlers and pages into separate module graphs, so without this each graph
+// built its own PrismaClient — and therefore its own connection pool. Across a
+// region, that was the hidden tax: a request landing on a second pool paid the
+// full cold TLS+auth handshake and re-prepared every statement (~686 ms) instead
+// of reusing a warm, prepared connection (~230 ms). One shared pool lets the
+// heartbeat below keep connections warm for the whole process.
+globalForPrisma.prisma = prisma;
+
+/**
+ * Keep one pooled connection warm.
+ *
+ * The database is a cross-region hop (the app box and TiDB are on opposite sides
+ * of the world), and TiDB Serverless drops a connection that sits idle. So under
+ * light traffic the first query of a request keeps landing on a COLD pool and
+ * pays the full TLS+auth handshake — measured at ~686 ms, versus ~230 ms once a
+ * connection is warm. A tiny `SELECT 1` on a timer keeps a live connection in
+ * the pool, so real requests inherit a warm one. That single change takes ~450ms
+ * off the first query of essentially every page, which is most of what a light,
+ * well-cached page spends.
+ *
+ * Server process only, once, and the timer is `unref`'d so it never holds the
+ * process open (build or shutdown). Failures are swallowed — the next real query
+ * will surface a genuine outage.
+ */
+const globalForHeartbeat = globalThis as unknown as { __dbHeartbeat?: boolean };
+if (
+  process.env.NODE_ENV === "production" &&
+  process.env.NEXT_PHASE !== "phase-production-build" &&
+  !globalForHeartbeat.__dbHeartbeat
+) {
+  globalForHeartbeat.__dbHeartbeat = true;
+  const beat = () => {
+    void prisma.$queryRaw`SELECT 1`.catch(() => {});
+  };
+  const timer = setInterval(beat, 8_000);
+  if (typeof timer.unref === "function") timer.unref();
+  beat();
 }

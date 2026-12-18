@@ -36,7 +36,7 @@ export type PageSection = {
 }[PageSectionKey];
 
 const MEMO_KEY = "pages:sections";
-const TTL_MS = 60_000;
+const TTL_MS = 1_800_000; // 30 min — cleared on save, single-process, so the TTL only bounds a rare bypass
 
 export function invalidatePages(): void {
   clearMemo(MEMO_KEY);

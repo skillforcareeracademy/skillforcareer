@@ -2,7 +2,18 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { AppError } from "@/lib/api/errors";
+import { clearMemo, readMemo, writeMemo } from "./memo";
 import type { CouponInput } from "@/lib/validations/coupon";
+
+const BANNER_MEMO = "banner-promo";
+// Short — a promo can start or expire on its own clock, not only on a save — but
+// still enough to spare the two cross-region reads on every single public page.
+const BANNER_TTL_MS = 300_000; // 5 min
+
+/** Drop the banner-promo memo so a coupon change shows on the next request. */
+export function invalidateBannerPromo(): void {
+  clearMemo(BANNER_MEMO);
+}
 
 // ── Validation / application ─────────────────────────────────────────────────
 
@@ -130,6 +141,17 @@ export interface BannerPromo {
  * which every marketing page shares.
  */
 export const getBannerPromo = cache(async (): Promise<BannerPromo | null> => {
+  // Runs on EVERY public page (the top promo strip). It was two cross-region
+  // reads a page — the coupon, then its course — so cache the resolved banner
+  // across requests; a promo change or a coupon save drops the memo.
+  const hit = readMemo<{ promo: BannerPromo | null }>(BANNER_MEMO);
+  if (hit) return hit.promo;
+  const promo = await computeBannerPromo();
+  writeMemo(BANNER_MEMO, { promo }, BANNER_TTL_MS);
+  return promo;
+});
+
+async function computeBannerPromo(): Promise<BannerPromo | null> {
   const now = new Date();
   const coupon = await prisma.coupon.findFirst({
     where: {
@@ -169,7 +191,7 @@ export const getBannerPromo = cache(async (): Promise<BannerPromo | null> => {
     href: coupon.course ? `/courses/${coupon.course.slug}` : "/courses",
     expiresAt: coupon.expiresAt ? coupon.expiresAt.toISOString() : null,
   };
-});
+}
 
 export interface CouponStats {
   total: number;
@@ -209,6 +231,7 @@ export async function createCoupon(input: CouponInput): Promise<string> {
     data: { code: input.code, ...dataFrom(input) },
     select: { id: true },
   });
+  invalidateBannerPromo();
   return coupon.id;
 }
 
@@ -220,18 +243,21 @@ export async function updateCoupon(id: string, input: CouponInput): Promise<void
     if (clash) throw AppError.badRequest("A coupon with this code already exists.");
   }
   await prisma.coupon.update({ where: { id }, data: { code: input.code, ...dataFrom(input) } });
+  invalidateBannerPromo();
 }
 
 export async function setCouponActive(id: string, isActive: boolean): Promise<void> {
   const existing = await prisma.coupon.findUnique({ where: { id }, select: { id: true } });
   if (!existing) throw AppError.notFound("Coupon not found.");
   await prisma.coupon.update({ where: { id }, data: { isActive } });
+  invalidateBannerPromo();
 }
 
 export async function deleteCoupon(id: string): Promise<void> {
   const existing = await prisma.coupon.findUnique({ where: { id }, select: { id: true } });
   if (!existing) throw AppError.notFound("Coupon not found.");
   await prisma.coupon.delete({ where: { id } });
+  invalidateBannerPromo();
 }
 
 export async function getCouponForEdit(id: string) {

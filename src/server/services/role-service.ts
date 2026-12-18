@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/lib/api/errors";
+import { invalidateAllUserAuth, invalidateUserAuth } from "./auth-service";
 
 export interface RoleRow {
   id: string;
@@ -59,6 +60,9 @@ export async function setRolePermissions(roleId: string, keys: string[]): Promis
       data: perms.map((p) => ({ roleId, permissionId: p.id })),
     }),
   ]);
+  // This reaches everyone who holds the role — drop all cached auth so the new
+  // permissions apply on the next click, not a TTL later.
+  invalidateAllUserAuth();
 }
 
 function toSlug(name: string): string {
@@ -195,4 +199,5 @@ export async function setUserPermissions(
     prisma.userPermission.deleteMany({ where: { userId } }),
     ...(rows.length ? [prisma.userPermission.createMany({ data: rows })] : []),
   ]);
+  invalidateUserAuth(userId);
 }

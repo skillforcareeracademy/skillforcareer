@@ -41,7 +41,7 @@ export type HomeSection = {
  * on save — the same trade the branding lookup makes.
  */
 const MEMO_KEY = "homepage:sections";
-const TTL_MS = 60_000;
+const TTL_MS = 1_800_000; // 30 min — cleared on save, single-process, so the TTL only bounds a rare bypass
 
 /** Drop the memo so an Admin → Homepage save shows up on the very next request. */
 export function invalidateHomepage(): void {

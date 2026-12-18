@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { AppError } from "@/lib/api/errors";
+import { invalidateUserAuth } from "./auth-service";
 import { hashPassword } from "@/lib/auth/password";
 import { sendMail } from "@/lib/mail/mailer";
 import { onboardingFormMail } from "@/lib/mail/templates/onboarding";
@@ -375,6 +376,7 @@ export async function setExtraRoles(userId: string, slugs: string[]): Promise<{ 
   if (roles.length) {
     await prisma.userRole.createMany({ data: roles.map((r) => ({ userId, roleId: r.id })) });
   }
+  invalidateUserAuth(userId);
   return roles.map((r) => ({ slug: r.slug, label: r.name }));
 }
 
@@ -415,6 +417,8 @@ export async function updateUserAdmin(
     data.internshipEndAt = input.internshipEndAt ? new Date(input.internshipEndAt) : null;
   }
   await prisma.user.update({ where: { id }, data });
+  // A changed role, status (suspend) or profile must apply now, not a TTL later.
+  invalidateUserAuth(id);
 }
 
 /** Minimal lookup for the impersonation guard (id, display name, role slug). */

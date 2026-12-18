@@ -27,7 +27,7 @@ const NONE: Tracking = {
  * `./memo` for why the store hangs off `globalThis`.
  */
 const MEMO_KEY = "tracking";
-const TTL_MS = 60_000;
+const TTL_MS = 1_800_000; // 30 min — cleared on save, single-process, so the TTL only bounds a rare bypass
 
 /** Drop the memo so a saved ID is live on the very next page view. */
 export function invalidateTracking(): void {

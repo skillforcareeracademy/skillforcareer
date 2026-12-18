@@ -28,7 +28,7 @@ function optional(stored: Record<string, unknown>, key: keyof Branding): string 
  * the old logo until the TTL ran out.
  */
 const MEMO_KEY = "branding";
-const TTL_MS = 60_000;
+const TTL_MS = 1_800_000; // 30 min — cleared on save, single-process, so the TTL only bounds a rare bypass
 
 /** Drop the memo so an Admin > Settings > Branding save shows up immediately. */
 export function invalidateBranding(): void {

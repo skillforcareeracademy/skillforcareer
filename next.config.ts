@@ -147,6 +147,25 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
+      // The public marketing pages render the same for every anonymous visitor
+      // and are a long cross-region hop from the app box, so let a shared cache
+      // (Cloudflare) hold them at an edge near the learner. `s-maxage` is for the
+      // CDN only — a browser's own cache still revalidates — and stale-while-
+      // revalidate keeps it serving the last copy while it fetches a fresh one.
+      // This is inert until a Cloudflare cache rule makes HTML eligible AND
+      // bypasses the cache whenever the `sfc_access`/`sfc_refresh` session cookie
+      // is present, so a signed-in learner is always served from the origin.
+      ...["/", "/courses/:path*", "/blog/:path*", "/webinars/:path*"].map(
+        (source) => ({
+          source,
+          headers: [
+            {
+              key: "Cache-Control",
+              value: "public, s-maxage=60, stale-while-revalidate=600",
+            },
+          ],
+        }),
+      ),
     ];
   },
 };

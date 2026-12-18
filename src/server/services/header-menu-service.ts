@@ -37,7 +37,7 @@ const MAX_COURSES = 10;
  * the menus are held in process the same way the homepage content is.
  */
 const MEMO_KEY = "header:menus";
-const TTL_MS = 5 * 60_000;
+const TTL_MS = 30 * 60_000; // cleared on course/menu save, single-process
 
 /** Drop the memo after a course or category changes. */
 export function invalidateHeaderMenus(): void {

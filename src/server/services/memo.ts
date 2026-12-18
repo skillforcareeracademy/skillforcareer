@@ -38,6 +38,13 @@ export function clearMemo(key: string): void {
   store.delete(key);
 }
 
+/** Drop every entry whose key starts with `prefix` — e.g. all per-user caches. */
+export function clearMemoPrefix(prefix: string): void {
+  for (const key of store.keys()) {
+    if (key.startsWith(prefix)) store.delete(key);
+  }
+}
+
 /**
  * Read-through cache: hand back the memoised value, or run `fn`, store it for
  * `ttlMs`, and return it. For the public pages' reads that happen on every

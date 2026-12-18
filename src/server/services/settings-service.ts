@@ -2,6 +2,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { invalidateBranding } from "./branding-service";
 import { invalidateTracking } from "./tracking-service";
+import { clearMemo, readMemo, writeMemo } from "./memo";
 import {
   DEFAULT_SETTINGS,
   settingsSchema,
@@ -10,6 +11,13 @@ import {
 } from "@/lib/validations/settings";
 
 const GLOBAL_ID = "global";
+const MEMO_KEY = "settings";
+const TTL_MS = 1_800_000; // 30 min — dropped on save (single process), so this only bounds a rare bypass
+
+/** Drop the settings memo so a save is visible on the very next request. */
+export function invalidateSettings(): void {
+  clearMemo(MEMO_KEY);
+}
 
 export interface SettingsWithMeta {
   settings: Settings;
@@ -25,6 +33,13 @@ export interface SettingsWithMeta {
  * answer. A save still shows immediately, because the next request reads afresh.
  */
 export const getSettings = cache(async (): Promise<SettingsWithMeta> => {
+  // Cross-request cache: settings are read on nearly every page and in many
+  // services, change only on an admin save (which drops this memo), yet the DB
+  // is a region away at ~230-700 ms a hit — so reading the row on every request
+  // was one of the biggest single drags on the whole site.
+  const hit = readMemo<SettingsWithMeta>(MEMO_KEY);
+  if (hit) return hit;
+
   const row = await prisma.setting.findUnique({ where: { id: GLOBAL_ID } });
   const stored = (row?.data ?? {}) as Record<string, unknown>;
 
@@ -33,10 +48,12 @@ export const getSettings = cache(async (): Promise<SettingsWithMeta> => {
   const parsed = settingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...stored });
   const settings = parsed.success ? parsed.data : DEFAULT_SETTINGS;
 
-  return {
+  const value: SettingsWithMeta = {
     settings,
     updatedAt: row?.updatedAt ? row.updatedAt.toISOString() : null,
   };
+  writeMemo(MEMO_KEY, value, TTL_MS);
+  return value;
 });
 
 /** Merge a partial update over the current settings and persist. */
@@ -54,8 +71,9 @@ export async function updateSettings(
   });
 
   // Branding and the Google tags live in this same row and are memoised for
-  // reads — drop both so a logo, site name or newly pasted tracking ID is
-  // visible on the very next request.
+  // reads — drop all three (settings, branding, tags) so a logo, site name or
+  // newly pasted tracking ID is visible on the very next request.
+  invalidateSettings();
   invalidateBranding();
   invalidateTracking();
 

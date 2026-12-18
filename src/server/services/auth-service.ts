@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { attachReferral, ensureReferralCode } from "./referral-service";
 import { getSettings } from "./settings-service";
+import { readMemo, writeMemo, clearMemo, clearMemoPrefix } from "./memo";
 import { logger } from "@/lib/logger";
 import { hashPassword, verifyPassword, needsRehash } from "@/lib/auth/password";
 import { signAuthTokens, verifyToken } from "@/lib/auth/jwt";
@@ -794,9 +795,36 @@ export async function issueSessionFor(
   return { user: toPublicUser(user), tokens };
 }
 
+// The signed-in user's roles + permissions — read on EVERY authenticated page
+// and API call (via getCurrentUser), and the raw role/permission join is a
+// cross-region round-trip. Cache it per user for a few seconds so clicking
+// around the panel doesn't re-run it every time; a change to the user (edit,
+// role, suspend) clears their entry, and anything missed still self-heals within
+// the short TTL. The per-request section-role switch happens in getCurrentUser
+// AFTER this, so caching the raw user does not break impersonation or sections.
+const ME_TTL_MS = 15_000;
+const meKey = (userId: string) => `getme:${userId}`;
+
+/** Drop a user's cached auth so a change to them applies on their next request. */
+export function invalidateUserAuth(userId: string): void {
+  clearMemo(meKey(userId));
+}
+
+/**
+ * Drop EVERY user's cached auth — for a change that reaches many people at once,
+ * like editing what a role is allowed to do.
+ */
+export function invalidateAllUserAuth(): void {
+  clearMemoPrefix("getme:");
+}
+
 export async function getMe(userId: string): Promise<PublicUser | null> {
+  const hit = readMemo<{ user: PublicUser | null }>(meKey(userId));
+  if (hit) return hit.user;
   const user = await loadAuthUserById(userId);
-  return user ? toPublicUser(user) : null;
+  const value = user ? toPublicUser(user) : null;
+  writeMemo(meKey(userId), { user: value }, ME_TTL_MS);
+  return value;
 }
 
 /** How long an app-to-website sign-in link stays usable. */

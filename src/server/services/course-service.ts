@@ -7,8 +7,18 @@ import {
   type UpdateCourseInput,
 } from "@/lib/validations/course";
 import { invalidateHeaderMenus } from "./header-menu-service";
+import { invalidatePublicCategories } from "./category-service";
 import { ensureCourseIdentity } from "./academy-ids-service";
 import { copyTitle } from "@/lib/validations/import-mode";
+import { clearMemo, readMemo, writeMemo } from "./memo";
+
+const PUBLIC_COURSES_MEMO = "public-courses-default";
+const PUBLIC_COURSES_TTL_MS = 300_000; // 5 min — the catalogue's default listing
+
+/** Drop the cached default course listing (a course was edited, published or removed). */
+export function invalidatePublicCourses(): void {
+  clearMemo(PUBLIC_COURSES_MEMO);
+}
 
 function slugify(value: string): string {
   return value
@@ -223,6 +233,8 @@ export async function updateCourse(
   }
   // Title, slug and category all show in the header's Courses dropdown.
   invalidateHeaderMenus();
+  invalidatePublicCourses();
+  invalidatePublicCategories();
 }
 
 export async function setCoursePublished(
@@ -246,6 +258,8 @@ export async function setCoursePublished(
   });
   // The header's Courses dropdown lists published courses only.
   invalidateHeaderMenus();
+  invalidatePublicCourses();
+  invalidatePublicCategories();
 }
 
 export async function deleteCourse(id: string): Promise<void> {
@@ -255,6 +269,8 @@ export async function deleteCourse(id: string): Promise<void> {
   }
   await prisma.course.delete({ where: { id } });
   invalidateHeaderMenus();
+  invalidatePublicCourses();
+  invalidatePublicCategories();
 }
 
 // ── Reads: editor ───────────────────────────────────────────────────────────
@@ -446,6 +462,15 @@ export async function listPublicCourses(opts: {
   search?: string;
   take?: number;
 }) {
+  // The default /courses listing (no search, no category filter) is the common
+  // case and changes only when the catalogue does — cache just that one. A
+  // search or a category filter is dynamic, so it always reads fresh.
+  const isDefault = !opts.categorySlug && !opts.search;
+  const memoKey = `${PUBLIC_COURSES_MEMO}:${opts.take ?? 24}`;
+  if (isDefault) {
+    const hit = readMemo<PublicCourseCard[]>(memoKey);
+    if (hit) return hit;
+  }
   const and: Prisma.CourseWhereInput[] = [{ status: "PUBLISHED" }];
   if (opts.categorySlug) and.push({ category: { slug: opts.categorySlug } });
   if (opts.search) and.push({ title: { contains: opts.search } });
@@ -465,7 +490,7 @@ export async function listPublicCourses(opts: {
     },
   });
 
-  return rows.map((c) => ({
+  const cards: PublicCourseCard[] = rows.map((c) => ({
     id: c.id,
     title: c.title,
     slug: c.slug,
@@ -485,7 +510,30 @@ export async function listPublicCourses(opts: {
     enrollments: c._count.enrollments,
     chapters: c._count.chapters,
   }));
+  if (isDefault) writeMemo(memoKey, cards, PUBLIC_COURSES_TTL_MS);
+  return cards;
 }
+
+export type PublicCourseCard = {
+  id: string;
+  title: string;
+  slug: string;
+  subtitle: string | null;
+  thumbnailUrl: string | null;
+  level: string;
+  categoryName: string;
+  categorySlug: string;
+  icon: string | null;
+  categoryIcon: string | null;
+  instructorName: string;
+  price: number;
+  discountPrice: number | null;
+  pricingType: string;
+  ratingAvg: number;
+  ratingCount: number;
+  enrollments: number;
+  chapters: number;
+};
 
 /**
  * Type-ahead suggestions for the site search boxes. Deliberately narrow: only

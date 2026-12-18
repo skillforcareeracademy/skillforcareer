@@ -3,6 +3,15 @@ import { Prisma } from "@/generated/prisma/client";
 import { AppError } from "@/lib/api/errors";
 import type { CategoryInput } from "@/lib/validations/category";
 import { invalidateHeaderMenus } from "./header-menu-service";
+import { clearMemo, readMemo, writeMemo } from "./memo";
+
+const PUBLIC_CATS_MEMO = "public-categories";
+const PUBLIC_CATS_TTL_MS = 600_000; // 10 min — dropped on a category or course-publish change
+
+/** Drop the public-categories memo (a category edit, or a course going live). */
+export function invalidatePublicCategories(): void {
+  clearMemo(PUBLIC_CATS_MEMO);
+}
 
 function slugify(value: string): string {
   return value
@@ -64,6 +73,25 @@ export async function listCategories(): Promise<CategoryRow[]> {
  * advertise tracks a visitor cannot open.
  */
 export async function listPublicCategories() {
+  // Runs on /courses and anywhere the category rail shows. Two cross-region
+  // reads for a list that changes only when the catalogue does — cache it.
+  const hit = readMemo<PublicCategory[]>(PUBLIC_CATS_MEMO);
+  if (hit) return hit;
+  const value = await computePublicCategories();
+  writeMemo(PUBLIC_CATS_MEMO, value, PUBLIC_CATS_TTL_MS);
+  return value;
+}
+
+type PublicCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  icon: string | null;
+  courseCount: number;
+};
+
+async function computePublicCategories(): Promise<PublicCategory[]> {
   const [cats, counts] = await Promise.all([
     prisma.category.findMany({
       where: { isActive: true },
@@ -111,6 +139,7 @@ export async function createCategory(input: CategoryInput): Promise<void> {
   }
   // The header's Categories dropdown is built from this table.
   invalidateHeaderMenus();
+  invalidatePublicCategories();
 }
 
 export async function updateCategory(
@@ -140,6 +169,7 @@ export async function updateCategory(
     throw e;
   }
   invalidateHeaderMenus();
+  invalidatePublicCategories();
 }
 
 export async function deleteCategory(id: string): Promise<void> {
@@ -158,4 +188,5 @@ export async function deleteCategory(id: string): Promise<void> {
   }
   await prisma.category.delete({ where: { id } });
   invalidateHeaderMenus();
+  invalidatePublicCategories();
 }
