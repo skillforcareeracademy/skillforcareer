@@ -20,6 +20,7 @@ import {
   Sparkles,
   ArrowUp,
   ArrowDown,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { GroupField } from "@/components/admin/groups/group-field";
@@ -406,6 +407,21 @@ export function QuizEditor({
         studentIds: form.studentIds,
       });
       toast.success("Settings saved.");
+      // The commonest "quiz assign ki par student ko nahi dikh rahi" is a paper
+      // that is set for a cohort but never published, or one whose "Opens on" is
+      // still in the future. Say so right here, where the batches were just set.
+      const future =
+        form.releaseAt && new Date(form.releaseAt).getTime() > Date.now();
+      if (!quiz.isPublished) {
+        toast.message("Still a draft — students can't see it yet", {
+          description:
+            "Click Publish (top right) so the batches you picked get this quiz.",
+        });
+      } else if (future) {
+        toast.message("Published, but scheduled for later", {
+          description: `Students see it from ${new Date(form.releaseAt).toLocaleString("en-IN")}. Use Clear on “Opens on” to show it now.`,
+        });
+      }
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -549,7 +565,20 @@ export function QuizEditor({
             {/* Release date — a published quiz stays out of sight until this
                 moment, so a paper can be prepared well before the class sits it. */}
             <div className="space-y-1.5">
-              <Label htmlFor="q-rel">Opens on</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="q-rel">Opens on</Label>
+                {form.releaseAt && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground h-7"
+                    onClick={() => set("releaseAt", "")}
+                  >
+                    <X className="size-3.5" /> Clear
+                  </Button>
+                )}
+              </div>
               <Input
                 id="q-rel"
                 type="datetime-local"
@@ -557,7 +586,8 @@ export function QuizEditor({
                 onChange={(e) => set("releaseAt", e.target.value)}
               />
               <p className="text-muted-foreground text-xs">
-                Leave blank to open as soon as it&apos;s published.
+                Leave blank to open as soon as it&apos;s published. A date in the
+                future keeps it hidden from students until then.
               </p>
             </div>
 

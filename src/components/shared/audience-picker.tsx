@@ -62,21 +62,43 @@ export function AudiencePicker({
 
   const chosen = options.filter((o) => picked.has(o.id));
 
+  // "Select all" picks everything currently in view — so it honours a search
+  // ("select all the ICD batches") and never drops what is already ticked. The
+  // button hides once there is nothing left in view to add.
+  const unpickedInView = filtered.filter((o) => !picked.has(o.id));
+  function selectAllInView() {
+    onChange([...selected, ...unpickedInView.map((o) => o.id)]);
+  }
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Label>{label}</Label>
-        {selected.length > 0 && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground h-7"
-            onClick={() => onChange([])}
-          >
-            <X className="size-3.5" /> Clear
-          </Button>
-        )}
+        <div className="flex items-center gap-1">
+          {unpickedInView.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground h-7"
+              onClick={selectAllInView}
+            >
+              <Check className="size-3.5" />
+              {query.trim() ? "Select these" : "Select all"}
+            </Button>
+          )}
+          {selected.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground h-7"
+              onClick={() => onChange([])}
+            >
+              <X className="size-3.5" /> Clear
+            </Button>
+          )}
+        </div>
       </div>
 
       {chosen.length > 0 ? (

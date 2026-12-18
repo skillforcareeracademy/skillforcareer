@@ -85,8 +85,19 @@ async function namedItems(batchId: string, kind: ContentKind): Promise<string[]>
   }
 }
 
-/** Everything in one library that a cohort could be set. */
-async function libraryItems(kind: ContentKind): Promise<ContentItem[]> {
+/**
+ * Everything in one library that a cohort could be set.
+ *
+ * Narrowed to the batch's own course so a medical-coding cohort is not offered
+ * the marketing papers — "marketing ka medical coding ke batch me kyu dikh raha
+ * hai?". Content filed under no course at all stays in the list: it is the
+ * academy's general-purpose material, equally valid for any cohort. Curriculum
+ * has no course of its own, so it is never narrowed.
+ */
+async function libraryItems(
+  kind: ContentKind,
+  courseId: string,
+): Promise<ContentItem[]> {
   const paths = new Map((await groupOptions(kind)).map((g) => [g.id, g.path]));
   const filed = await prisma.contentGroupItem.findMany({
     where: { kind },
@@ -100,9 +111,13 @@ async function libraryItems(kind: ContentKind): Promise<ContentItem[]> {
   const hint = (id: string, fallback: string) =>
     (foldersOf.get(id) ?? []).join(" · ") || fallback;
 
+  // This course, or no course at all — never another course's work.
+  const ofCourse = { OR: [{ courseId }, { courseId: null }] };
+
   switch (kind) {
     case "QUIZ": {
       const rows = await prisma.quiz.findMany({
+        where: ofCourse,
         orderBy: [{ sequence: "asc" }, { title: "asc" }],
         take: 1000,
         select: { id: true, title: true, course: { select: { title: true } } },
@@ -115,6 +130,7 @@ async function libraryItems(kind: ContentKind): Promise<ContentItem[]> {
     }
     case "MATERIAL": {
       const rows = await prisma.studyMaterial.findMany({
+        where: ofCourse,
         orderBy: [{ sequence: "asc" }, { title: "asc" }],
         take: 1000,
         select: { id: true, title: true, course: { select: { title: true } } },
@@ -127,6 +143,7 @@ async function libraryItems(kind: ContentKind): Promise<ContentItem[]> {
     }
     case "ASSIGNMENT": {
       const rows = await prisma.assignment.findMany({
+        where: ofCourse,
         orderBy: [{ createdAt: "desc" }],
         take: 1000,
         select: { id: true, title: true, course: { select: { title: true } } },
@@ -154,6 +171,12 @@ async function libraryItems(kind: ContentKind): Promise<ContentItem[]> {
 
 /** What one cohort has been set, and what else it could be. */
 export async function batchContent(batchId: string): Promise<BatchContentSection[]> {
+  // The cohort's course decides which library it is shown — a batch always has
+  // one, so this is a plain lookup, not a maybe.
+  const batch = await prisma.batch.findUniqueOrThrow({
+    where: { id: batchId },
+    select: { courseId: true },
+  });
   return Promise.all(
     CONTENT_KINDS.map(async (kind) => ({
       kind,
@@ -161,7 +184,7 @@ export async function batchContent(batchId: string): Promise<BatchContentSection
       groupIds: await batchGroups(batchId, kind),
       itemIds: await namedItems(batchId, kind),
       groups: await groupOptions(kind),
-      items: await libraryItems(kind),
+      items: await libraryItems(kind, batch.courseId),
     })),
   );
 }

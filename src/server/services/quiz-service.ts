@@ -565,7 +565,7 @@ export async function duplicateQuiz(
   const source = await prisma.quiz.findUnique({
     where: { id },
     include: {
-      questions: { orderBy: { order: "asc" }, include: { options: { orderBy: { order: "asc" } } } },
+      // Questions are deliberately NOT copied — see below.
       batches: { select: { batchId: true } },
       students: { select: { userId: true } },
       sources: true,
@@ -614,29 +614,13 @@ export async function duplicateQuiz(
     select: { id: true },
   });
 
-  // Questions one at a time, because each owns its options and `createMany`
-  // cannot write the two levels together.
-  for (const q of source.questions) {
-    await prisma.question.create({
-      data: {
-        quizId: copy.id,
-        type: q.type,
-        text: q.text,
-        points: q.points,
-        order: q.order,
-        correctAnswer: q.correctAnswer,
-        explanation: q.explanation,
-        options: {
-          create: q.options.map((o) => ({
-            text: o.text,
-            isCorrect: o.isCorrect,
-            order: o.order,
-          })),
-        },
-      },
-      select: { id: true },
-    });
-  }
+  // Questions are NOT copied. The office uses "Duplicate" to stamp out a fresh
+  // paper for the same cohort — "questions remove ho jaane chahiye and batches
+  // and folder same rehna chahiye" — so the copy keeps everything that says WHO
+  // and WHERE (batches, named learners, folder, course, timing, pass mark, the
+  // study material it was built from) and starts with an empty question bank for
+  // them to fill. Skipping the per-question copy is also what makes Duplicate
+  // instant instead of grinding through hundreds of rows one at a time.
 
   // Who the paper is set for — the same batches and the same named learners.
   if (source.batches.length > 0) {
