@@ -3,11 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { sendMail } from "@/lib/mail/mailer";
 import { birthdayGreeting, referralRewardEmail } from "@/lib/mail/templates/referral";
-import { creditWallet } from "./wallet-service";
+import { creditWallet, debitWallet, getOrCreateWallet } from "./wallet-service";
 import { AppError } from "@/lib/api/errors";
 import { notify } from "./notification-service";
 import { getSettings } from "./settings-service";
 import { istDateKey } from "@/lib/ist";
+import { ROLES } from "@/config/roles";
 
 /**
  * Refer and earn, and the birthday voucher that carries it.
@@ -557,6 +558,58 @@ export async function referralCodes(query: {
 }
 
 /** Close a referral without paying it — a duplicate, or one that lapsed. */
+/**
+ * Undo a referral payment made by mistake — "galti se Paid click ho gaya". Puts
+ * the referral back to PENDING and takes the reward back out of the referrer's
+ * wallet, leaving a DEBIT transaction behind so the books still balance. If the
+ * money has already been spent down, only what the wallet still holds is pulled
+ * back, and the shortfall is reported rather than forcing the balance negative.
+ */
+export async function undoReferralPayment(
+  id: string,
+): Promise<{ reversed: number; shortfall: number }> {
+  const referral = await prisma.referral.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      referrerId: true,
+      rewardAmount: true,
+      referee: { select: { name: true } },
+    },
+  });
+  if (!referral) throw AppError.notFound("Referral not found.");
+  if (referral.status !== "REWARDED") {
+    throw AppError.badRequest("This referral hasn't been paid, so there's nothing to undo.");
+  }
+
+  const amount = Number(referral.rewardAmount ?? 0);
+
+  // Flip the status back first, guarded so a double click can't reverse twice.
+  const claimed = await prisma.referral.updateMany({
+    where: { id, status: "REWARDED" },
+    data: { status: "PENDING" },
+  });
+  if (claimed.count === 0) throw AppError.badRequest("This one has already been undone.");
+
+  let reversed = 0;
+  if (amount > 0) {
+    const wallet = await getOrCreateWallet(referral.referrerId);
+    const take = Math.min(amount, Number(wallet.balance));
+    if (take > 0) {
+      await debitWallet(
+        referral.referrerId,
+        take,
+        `Referral payment reversed — ${referral.referee?.name ?? "a learner"} (marked paid by mistake)`,
+        id,
+      );
+      reversed = take;
+    }
+  }
+  logger.info("referral.payment_undone", { id, amount, reversed });
+  return { reversed, shortfall: Math.max(0, amount - reversed) };
+}
+
 export async function cancelReferral(id: string): Promise<void> {
   const referral = await prisma.referral.findUnique({ where: { id }, select: { status: true } });
   if (!referral) throw AppError.notFound("Referral not found.");
@@ -648,4 +701,43 @@ export async function sendBirthdayGreetings(now: Date = new Date()): Promise<Bir
     }
   }
   return result;
+}
+
+/**
+ * "Iske liye har week student ko reminder jaana chahiye." A weekly nudge to
+ * every active learner to share their referral code — the reward figure comes
+ * from settings, and the code itself is one tap away in their wallet, so the
+ * notification doesn't need to carry a different code per person.
+ */
+export async function runReferralReminders(): Promise<{ notified: number }> {
+  const { settings } = await getSettings();
+  const reward = settings.referralRewardAmount;
+  // No point nudging anyone to share a code when the programme is switched off
+  // or pays nothing — the reminder would promise a reward that doesn't exist.
+  if (!settings.referralEnabled || reward <= 0) return { notified: 0 };
+
+  const students = await prisma.user.findMany({
+    where: {
+      status: "ACTIVE",
+      OR: [
+        { role: { slug: ROLES.STUDENT } },
+        { extraRoles: { some: { role: { slug: ROLES.STUDENT } } } },
+      ],
+    },
+    select: { id: true },
+    take: 20000,
+  });
+  if (students.length === 0) return { notified: 0 };
+
+  const notified = await notify({
+    userIds: students.map((s) => s.id),
+    type: "ANNOUNCEMENT",
+    title: "Refer a friend, earn a reward",
+    message: `Share your referral code — you earn ₹${reward.toLocaleString(
+      "en-IN",
+    )} when a friend enrols, and they get a discount too. Your code is in your wallet.`,
+    actionUrl: "/student/wallet",
+  });
+  logger.info("referral.reminders", { notified, students: students.length });
+  return { notified };
 }

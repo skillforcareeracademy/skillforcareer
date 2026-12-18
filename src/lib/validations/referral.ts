@@ -24,7 +24,7 @@ export const createReferralCodeSchema = z.object({
 
 /** What an admin can do to a single referral. */
 export const referralActionSchema = z.object({
-  action: z.enum(["PAY", "CANCEL"]),
+  action: z.enum(["PAY", "CANCEL", "UNDO"]),
 });
 
 export type ReferralSettingsInput = z.infer<typeof referralSettingsSchema>;

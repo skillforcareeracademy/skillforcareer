@@ -10,6 +10,7 @@ import {
   Loader2,
   Share2,
   Trophy,
+  Undo2,
   Users,
   Wallet,
   X,
@@ -199,7 +200,17 @@ export function ReferralsClient({
     }
   }
 
-  async function act(row: Row, action: "PAY" | "CANCEL") {
+  async function act(row: Row, action: "PAY" | "CANCEL" | "UNDO") {
+    // Undoing a payment moves money back out of someone's wallet — make the
+    // admin confirm, since it is almost always fixing a mis-click.
+    if (
+      action === "UNDO" &&
+      !window.confirm(
+        `Undo this payment? ${rupees(row.rewardAmount)} will be taken back from ${row.referrerName}'s wallet and the referral set back to pending.`,
+      )
+    ) {
+      return;
+    }
     setBusy(row.id);
     try {
       const res = await api.patch<{ message: string }>(`/api/admin/referrals/${row.id}`, { action });
@@ -290,7 +301,18 @@ export function ReferralsClient({
       header: <span className="sr-only">Actions</span>,
       headerClassName: "w-40",
       cell: (r) =>
-        r.status === "REWARDED" ? null : (
+        r.status === "REWARDED" ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-muted-foreground"
+            disabled={busy === r.id}
+            onClick={() => act(r, "UNDO")}
+          >
+            {busy === r.id ? <Loader2 className="size-3.5 animate-spin" /> : <Undo2 className="size-3.5" />}
+            Undo
+          </Button>
+        ) : (
           <div className="flex gap-1">
             <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => act(r, "PAY")}>
               {busy === r.id ? <Loader2 className="size-3.5 animate-spin" /> : <Gift className="size-3.5" />}
@@ -324,7 +346,13 @@ export function ReferralsClient({
           </div>
           {statusBadge(r)}
         </div>
-        {r.status !== "REWARDED" && (
+        {r.status === "REWARDED" ? (
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={busy === r.id} onClick={() => act(r, "UNDO")}>
+              <Undo2 className="size-3.5" /> Undo payment
+            </Button>
+          </div>
+        ) : (
           <div className="flex gap-2">
             <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => act(r, "PAY")}>
               <Gift className="size-3.5" /> Pay
