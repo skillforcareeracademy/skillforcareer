@@ -190,6 +190,49 @@ export async function batchContent(batchId: string): Promise<BatchContentSection
 }
 
 /**
+ * Add ONE folder or ONE item to a cohort's content, without disturbing anything
+ * it already has — the additive grant the scheduled release uses when an item's
+ * day arrives. Idempotent: granting the same thing twice is a no-op.
+ */
+export async function grantToBatch(
+  batchId: string,
+  kind: ContentKind,
+  target: { groupId?: string | null; itemId?: string | null },
+): Promise<void> {
+  if (target.groupId) {
+    const current = await batchGroups(batchId, kind);
+    if (!current.includes(target.groupId)) {
+      await setBatchGroups(batchId, kind, [...current, target.groupId]);
+    }
+    return;
+  }
+  const itemId = target.itemId;
+  if (!itemId) return;
+  switch (kind) {
+    case "QUIZ": {
+      const has = await prisma.quizBatch.findFirst({ where: { batchId, quizId: itemId }, select: { batchId: true } });
+      if (!has) await prisma.quizBatch.create({ data: { batchId, quizId: itemId } });
+      return;
+    }
+    case "MATERIAL": {
+      const has = await prisma.studyMaterialBatch.findFirst({ where: { batchId, materialId: itemId }, select: { batchId: true } });
+      if (!has) await prisma.studyMaterialBatch.create({ data: { batchId, materialId: itemId } });
+      return;
+    }
+    case "ASSIGNMENT": {
+      const has = await prisma.assignmentBatch.findFirst({ where: { batchId, assignmentId: itemId }, select: { batchId: true } });
+      if (!has) await prisma.assignmentBatch.create({ data: { batchId, assignmentId: itemId } });
+      return;
+    }
+    case "CURRICULUM": {
+      const has = await prisma.curriculumBatch.findFirst({ where: { batchId, curriculumId: itemId }, select: { batchId: true } });
+      if (!has) await prisma.curriculumBatch.create({ data: { batchId, curriculumId: itemId } });
+      return;
+    }
+  }
+}
+
+/**
  * Set one library for one cohort. Both lists are replaced wholesale — the
  * screen's choices are the truth — and the two are independent: a folder can be
  * given without naming anything inside it.

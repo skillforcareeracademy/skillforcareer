@@ -1304,11 +1304,37 @@ model Batch {
   curriculumBatches CurriculumBatch[]
   groupAccess       BatchGroupAccess[]
   boardSlides BoardSlide[]
+  contentSchedules  BatchContentSchedule[]
 
   @@index([courseId])
   @@index([instructorId])
   @@index([status])
   @@index([batchId])
+}
+
+/**
+ * A piece of content set to reach a batch automatically, a while after the batch
+ * starts — "select folders and files to automatically provide access … from the
+ * start date of batch". A daily sweep grants each one once its day arrives
+ * (`startDate + offsetDays`), then stamps `releasedAt` so it is never granted
+ * twice. One row targets either a whole folder (`groupId`) or a single item
+ * (`itemId`), of a given content kind.
+ */
+model BatchContentSchedule {
+  id          String    @id @default(cuid())
+  batchId     String
+  kind        GroupKind
+  groupId     String?
+  itemId      String?
+  offsetDays  Int       @default(0)
+  releasedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  createdById String?
+
+  batch Batch @relation(fields: [batchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([batchId])
+  @@index([releasedAt])
 }
 
 model Chapter {

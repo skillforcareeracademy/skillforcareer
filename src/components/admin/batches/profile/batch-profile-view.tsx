@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ContentTab } from "./content-tab";
+import { ScheduleTab } from "./schedule-tab";
 import {
   BatchStudentsSheet,
   type BatchStudentsTarget,
@@ -235,6 +236,7 @@ export function BatchProfileView({
           </TabsTrigger>
           <TabsTrigger value="assessments">Quizzes &amp; tests</TabsTrigger>
           <TabsTrigger value="content">Set work</TabsTrigger>
+          <TabsTrigger value="schedule">Schedule</TabsTrigger>
           <TabsTrigger value="similar">Similar batches</TabsTrigger>
         </TabsList>
 
@@ -281,6 +283,12 @@ export function BatchProfileView({
             quiz, every piece of reading and every assignment in turn. */}
         <TabsContent value="content" className="mt-4">
           <ContentTab batchId={profile.id} />
+        </TabsContent>
+        <TabsContent value="schedule" className="mt-4">
+          <ScheduleTab
+            batchId={profile.id}
+            hasStartDate={Boolean(profile.startDate)}
+          />
         </TabsContent>
 
         <TabsContent value="similar" className="mt-4">
