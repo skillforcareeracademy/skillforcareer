@@ -927,6 +927,36 @@ export async function listAssignees(): Promise<LeadAssignee[]> {
   }));
 }
 
+/**
+ * Hand a batch of leads to one person at once — "bulk assigned option". A blank
+ * assignee un-assigns them (back to the open pool). Only a real, active assignee
+ * (sales agent, admin, super admin) may be the target, so a suspended or
+ * made-up id can't quietly swallow a day's leads.
+ */
+export async function bulkAssignLeads(
+  leadIds: string[],
+  assignedToId: string | null,
+): Promise<number> {
+  const ids = [...new Set(leadIds.filter(Boolean))];
+  if (ids.length === 0) return 0;
+  if (assignedToId) {
+    const assignee = await prisma.user.findFirst({
+      where: {
+        id: assignedToId,
+        status: "ACTIVE",
+        role: { slug: { in: ASSIGNEE_ROLES } },
+      },
+      select: { id: true },
+    });
+    if (!assignee) throw AppError.badRequest("That person can't be assigned leads.");
+  }
+  const { count } = await prisma.lead.updateMany({
+    where: { id: { in: ids } },
+    data: { assignedToId },
+  });
+  return count;
+}
+
 /** Courses for the enquiry dropdown. */
 export async function listLeadCourses() {
   return prisma.course.findMany({

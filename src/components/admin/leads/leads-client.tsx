@@ -21,9 +21,11 @@ import {
   CopyCheck,
   FileBarChart,
   UserRound,
+  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api-client";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   LEAD_STAGES,
   LEAD_STAGE_LABELS,
@@ -147,6 +149,7 @@ interface LeadRow {
 type Query = { page: number; pageSize: number } & LeadViewParams;
 
 const ALL = "all";
+const UNASSIGN = "__unassign";
 const VIEW_KEYS = [...LEAD_FILTER_KEYS, "sort"] as const;
 const inr = (n: number | null) =>
   n == null ? null : `₹${n.toLocaleString("en-IN")}`;
@@ -219,6 +222,10 @@ export function LeadsClient({
   const [form, setForm] = useState<LeadFormState>(blankLeadForm);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<LeadRow | null>(null);
+  // Bulk assign — tick several leads and hand them all to one person at once.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkAssignee, setBulkAssignee] = useState("");
+  const [assigningBulk, setAssigningBulk] = useState(false);
   /** The open lead and where it sits in the filtered, sorted list (0-based). */
   const [detail, setDetail] = useState<{ id: string; index: number } | null>(
     null,
@@ -241,6 +248,44 @@ export function LeadsClient({
 
   const live = patches.base === leads ? patches.byId : {};
   const rows = leads.map((l) => (live[l.id] ? { ...l, ...live[l.id] } : l));
+
+  const pageIds = rows.map((r) => r.id);
+  const allOnPageSelected =
+    pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+  function toggleOne(id: string) {
+    setSelected((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+  function toggleAllOnPage() {
+    setSelected((s) => {
+      const n = new Set(s);
+      if (allOnPageSelected) pageIds.forEach((id) => n.delete(id));
+      else pageIds.forEach((id) => n.add(id));
+      return n;
+    });
+  }
+  async function applyBulkAssign() {
+    if (selected.size === 0) return;
+    setAssigningBulk(true);
+    try {
+      const res = await api.post<{ message: string }>("/api/leads/assign", {
+        leadIds: [...selected],
+        assignedToId: bulkAssignee || null,
+      });
+      toast.success(res.message);
+      setSelected(new Set());
+      setBulkAssignee("");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Couldn't assign those leads.");
+    } finally {
+      setAssigningBulk(false);
+    }
+  }
 
   const totalPages = Math.max(1, Math.ceil(total / query.pageSize));
   const hasFilters = LEAD_FILTER_KEYS.some((k) => query[k]);
@@ -435,6 +480,31 @@ export function LeadsClient({
   const dash = <span className="text-muted-foreground">—</span>;
 
   const columns: Column<LeadRow>[] = [
+    // Tick-boxes for bulk assign — admins only (the API refuses a sales agent).
+    ...(isLeadAdmin
+      ? [
+          {
+            key: "_select",
+            header: (
+              <Checkbox
+                checked={allOnPageSelected}
+                onCheckedChange={toggleAllOnPage}
+                aria-label="Select all on this page"
+              />
+            ),
+            headerClassName: "w-10",
+            cell: (l: LeadRow) => (
+              <span onClick={(e) => e.stopPropagation()} className="block">
+                <Checkbox
+                  checked={selected.has(l.id)}
+                  onCheckedChange={() => toggleOne(l.id)}
+                  aria-label={`Select ${l.name}`}
+                />
+              </span>
+            ),
+          },
+        ]
+      : []),
     {
       key: "leadNo",
       header: "Lead no.",
@@ -560,6 +630,16 @@ export function LeadsClient({
     return (
       <div className="rounded-xl border p-4">
         <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-start gap-2.5">
+            {isLeadAdmin && (
+              <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
+                <Checkbox
+                  checked={selected.has(l.id)}
+                  onCheckedChange={() => toggleOne(l.id)}
+                  aria-label={`Select ${l.name}`}
+                />
+              </span>
+            )}
           <button
             type="button"
             onClick={() => openDetail(l)}
@@ -577,6 +657,7 @@ export function LeadsClient({
               <PhoneIcon className="size-3" /> {l.phone}
             </p>
           </button>
+          </div>
           <div className="flex shrink-0 items-center">
             {/* On a phone these are the whole point of the screen — a
                 counsellor works the queue by tapping call, not by opening
@@ -736,6 +817,49 @@ export function LeadsClient({
       />
 
       <LeadStatCards stats={stats} cards={cards} />
+
+      {isLeadAdmin && selected.size > 0 && (
+        <div className="bg-primary/5 border-primary/20 flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-sm font-medium">
+            {selected.size} lead{selected.size === 1 ? "" : "s"} selected
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={bulkAssignee || UNASSIGN}
+              onValueChange={(v) => setBulkAssignee(v === UNASSIGN ? "" : (v ?? ""))}
+            >
+              <SelectTrigger className="w-full sm:w-52">
+                <SelectValue>
+                  {(v) =>
+                    !v || v === UNASSIGN
+                      ? "Un-assign (open pool)"
+                      : (assignees.find((a) => a.id === v)?.name ?? "Assign to…")
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={UNASSIGN}>Un-assign (open pool)</SelectItem>
+                {assignees.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button onClick={applyBulkAssign} disabled={assigningBulk}>
+              {assigningBulk ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <UserCheck className="size-4" />
+              )}
+              Assign
+            </Button>
+            <Button variant="ghost" onClick={() => setSelected(new Set())}>
+              Clear
+            </Button>
+          </div>
+        </div>
+      )}
 
       <DataTable
         data={rows}
