@@ -1,10 +1,11 @@
 "use client";
 
-import { Users, Layers, GraduationCap, Star } from "lucide-react";
+import { Users, Layers, GraduationCap, Star, Headset } from "lucide-react";
 import type {
   StudentPerfRow,
   BatchPerfRow,
   InstructorPerfRow,
+  SalesPerfRow,
 } from "@/server/services/analytics-service";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { PageHeader } from "@/components/shared/page-header";
@@ -42,15 +43,42 @@ export function PerformanceView({
   students,
   batches,
   instructors,
+  sales,
   title = "Performance",
   description = "Learning outcomes across students, batches and instructors.",
 }: {
   students: StudentPerfRow[];
   batches: BatchPerfRow[];
   instructors?: InstructorPerfRow[];
+  sales?: SalesPerfRow[];
   title?: string;
   description?: string;
 }) {
+  const salesCols: Column<SalesPerfRow>[] = [
+    {
+      key: "name",
+      header: "Sales agent",
+      cell: (s) => (
+        <span className="flex items-center gap-2.5">
+          <Avatar className="size-7">
+            {s.avatarUrl && <AvatarImage src={s.avatarUrl} alt={s.name} />}
+            <AvatarFallback className="text-[10px]">{initials(s.name)}</AvatarFallback>
+          </Avatar>
+          <span className="truncate font-medium">{s.name}</span>
+        </span>
+      ),
+    },
+    { key: "leads", header: "Leads", className: "tabular-nums", cell: (s) => s.leads },
+    { key: "converted", header: "Enrolled", className: "tabular-nums", cell: (s) => s.converted },
+    {
+      key: "rate",
+      header: "Conversion",
+      className: "tabular-nums",
+      cell: (s) => `${s.conversionRate}%`,
+    },
+    { key: "revenue", header: "Revenue", className: "tabular-nums", cell: (s) => inr(s.revenue) },
+  ];
+
   const studentCols: Column<StudentPerfRow>[] = [
     {
       key: "name",
@@ -147,6 +175,11 @@ export function PerformanceView({
               <GraduationCap className="size-4" /> Instructors
             </TabsTrigger>
           )}
+          {sales && (
+            <TabsTrigger value="sales" className={TAB}>
+              <Headset className="size-4" /> Sales team
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="students" className="mt-4">
@@ -154,6 +187,7 @@ export function PerformanceView({
             data={students}
             columns={studentCols}
             rowKey={(s) => s.id}
+            rowHref={(s) => `/admin/users/${s.id}`}
             emptyIcon={Users}
             emptyTitle="No student data yet"
             emptyDescription="Performance appears once learners enrol and make progress."
@@ -183,6 +217,7 @@ export function PerformanceView({
             data={batches}
             columns={batchCols}
             rowKey={(b) => b.id}
+            rowHref={(b) => `/admin/batches/${b.id}`}
             emptyIcon={Layers}
             emptyTitle="No batches yet"
             renderCard={(b) => (
@@ -205,6 +240,7 @@ export function PerformanceView({
               data={instructors}
               columns={instructorCols}
               rowKey={(i) => i.id}
+              rowHref={(i) => `/admin/users/${i.id}`}
               emptyIcon={GraduationCap}
               emptyTitle="No instructor data yet"
               renderCard={(i) => (
@@ -221,6 +257,37 @@ export function PerformanceView({
                     <span>{i.students} students</span>
                     <span>{inr(i.revenue)}</span>
                     <span>★ {i.avgRating || "—"}</span>
+                  </div>
+                </div>
+              )}
+            />
+          </TabsContent>
+        )}
+
+        {sales && (
+          <TabsContent value="sales" className="mt-4">
+            <DataTable
+              data={sales}
+              columns={salesCols}
+              rowKey={(s) => s.id}
+              rowHref={(s) => `/admin/users/${s.id}`}
+              emptyIcon={Headset}
+              emptyTitle="No sales data yet"
+              emptyDescription="Figures appear once leads are assigned to the sales team."
+              renderCard={(s) => (
+                <div className="rounded-xl border p-4">
+                  <div className="flex items-center gap-2.5">
+                    <Avatar className="size-8">
+                      {s.avatarUrl && <AvatarImage src={s.avatarUrl} alt={s.name} />}
+                      <AvatarFallback className="text-xs">{initials(s.name)}</AvatarFallback>
+                    </Avatar>
+                    <span className="truncate font-medium">{s.name}</span>
+                  </div>
+                  <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                    <span>{s.leads} leads</span>
+                    <span>{s.converted} enrolled</span>
+                    <span>{s.conversionRate}%</span>
+                    <span>{inr(s.revenue)}</span>
                   </div>
                 </div>
               )}

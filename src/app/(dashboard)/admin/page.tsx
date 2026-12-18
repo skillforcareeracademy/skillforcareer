@@ -7,6 +7,7 @@ import {
   IndianRupee,
   Radio,
   GraduationCap,
+  ExternalLink,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth/require";
 import { ROLES } from "@/config/roles";
@@ -17,11 +18,15 @@ import {
   getRecentActivity,
 } from "@/server/services/admin-service";
 import {
+  getAttemptLeaders,
+  getAverageScorers,
   getDashboardFilterOptions,
   getDefaultedPayments,
   getEfficientScorers,
   getFirstAttemptLeaders,
+  getMockExamResults,
   getRecentBatches,
+  getRecentCertificates,
   getRecentDiscussions,
   getReportedQuestionsByCourse,
   getTimeSpentLeaders,
@@ -34,10 +39,14 @@ import { RevenueChart } from "@/components/admin/revenue-chart";
 import { RecentActivity } from "@/components/admin/recent-activity";
 import { DashboardFilters } from "@/components/dashboard/widgets/dashboard-filters";
 import {
+  AttemptsPanel,
+  AverageScorersPanel,
   DefaultedFeesPanel,
+  MockExamPanel,
   NewDiscussionsPanel,
   QuizAchieversPanel,
   RecentBatchesPanel,
+  RecentCertificatesPanel,
   ReportedQuestionsPanel,
   TimeSpentPanel,
   TodayClassesPanel,
@@ -94,6 +103,16 @@ export default async function AdminHome({
             ? "A filtered slice of the platform — clear the filter to see everything."
             : "Platform overview across users, courses and revenue."
         }
+        actions={
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-foreground/10 bg-card px-3 py-1.5 text-sm font-medium transition-colors hover:bg-foreground/5"
+          >
+            <ExternalLink className="size-4" /> View website
+          </a>
+        }
       />
 
       <Suspense fallback={<Skeleton className="h-14 w-full rounded-xl" />}>
@@ -134,6 +153,23 @@ export default async function AdminHome({
           <TimeSpent scope={scope} />
         </Suspense>
       </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Suspense fallback={<PanelSkeleton rows={5} />}>
+          <AverageScorers scope={scope} />
+        </Suspense>
+        <Suspense fallback={<PanelSkeleton rows={5} className="lg:col-span-2" />}>
+          <RecentCertificates scope={scope} />
+        </Suspense>
+      </div>
+
+      <Suspense fallback={<PanelSkeleton rows={5} />}>
+        <MockExam scope={scope} />
+      </Suspense>
+
+      <Suspense fallback={<PanelSkeleton rows={5} />}>
+        <Attempts scope={scope} />
+      </Suspense>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -229,6 +265,26 @@ async function QuizAchievers({ scope }: { scope: DashboardScope }) {
 async function TimeSpent({ scope }: { scope: DashboardScope }) {
   const items = await getTimeSpentLeaders(scope, 5);
   return <TimeSpentPanel items={items} base="/admin" />;
+}
+
+async function AverageScorers({ scope }: { scope: DashboardScope }) {
+  const items = await getAverageScorers(scope, 5);
+  return <AverageScorersPanel items={items} base="/admin" />;
+}
+
+async function RecentCertificates({ scope }: { scope: DashboardScope }) {
+  const { items, total } = await getRecentCertificates(scope, 6);
+  return <RecentCertificatesPanel items={items} total={total} base="/admin" />;
+}
+
+async function MockExam({ scope }: { scope: DashboardScope }) {
+  const { passed, failed } = await getMockExamResults(scope, 5);
+  return <MockExamPanel passed={passed} failed={failed} base="/admin" />;
+}
+
+async function Attempts({ scope }: { scope: DashboardScope }) {
+  const { most, fewest } = await getAttemptLeaders(scope, 5);
+  return <AttemptsPanel most={most} fewest={fewest} base="/admin" />;
 }
 
 /** The six headline figures, each a link to the list it counts. */

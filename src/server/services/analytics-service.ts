@@ -811,3 +811,77 @@ export async function getInstructorPerformance(): Promise<InstructorPerfRow[]> {
     }))
     .sort((x, y) => y.revenue - x.revenue);
 }
+
+// ── Sales team ───────────────────────────────────────────────────────────────
+
+export interface SalesPerfRow {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  /** Leads assigned to this agent. */
+  leads: number;
+  /** How many of those leads enrolled. */
+  converted: number;
+  /** converted / leads, as a 0–100 figure. */
+  conversionRate: number;
+  /** Fees settled on the leads they closed. */
+  revenue: number;
+}
+
+/**
+ * "Sales team ka performance data bhi dikhao." Each counsellor's book of leads:
+ * how many they were given, how many enrolled, and the fees on those that did.
+ * An agent appears once they hold a lead; one with none has nothing to measure.
+ */
+export async function getSalesPerformance(): Promise<SalesPerfRow[]> {
+  const leads = await prisma.lead.findMany({
+    where: { assignedToId: { not: null } },
+    select: {
+      assignedToId: true,
+      convertedAt: true,
+      finalFees: true,
+      assignedTo: { select: { name: true, avatarUrl: true } },
+    },
+  });
+
+  type Acc = {
+    name: string;
+    avatarUrl: string | null;
+    leads: number;
+    converted: number;
+    revenue: number;
+  };
+  const map = new Map<string, Acc>();
+  for (const l of leads) {
+    const id = l.assignedToId;
+    if (!id || !l.assignedTo) continue;
+    const a =
+      map.get(id) ??
+      {
+        name: l.assignedTo.name,
+        avatarUrl: l.assignedTo.avatarUrl,
+        leads: 0,
+        converted: 0,
+        revenue: 0,
+      };
+    a.leads += 1;
+    if (l.convertedAt) {
+      a.converted += 1;
+      a.revenue += l.finalFees ? Number(l.finalFees) : 0;
+    }
+    map.set(id, a);
+  }
+
+  return [...map.entries()]
+    .map(([id, a]) => ({
+      id,
+      name: a.name,
+      avatarUrl: a.avatarUrl,
+      leads: a.leads,
+      converted: a.converted,
+      conversionRate:
+        a.leads > 0 ? Math.round((a.converted / a.leads) * 1000) / 10 : 0,
+      revenue: a.revenue,
+    }))
+    .sort((x, y) => y.converted - x.converted || y.leads - x.leads);
+}

@@ -2,13 +2,18 @@ import Link from "next/link";
 import { format, formatDistanceToNow } from "date-fns";
 import {
   ArrowRight,
+  Award,
   CalendarClock,
+  ClipboardCheck,
   Flag,
+  Gauge,
   Hourglass,
   Layers,
+  Repeat,
   MapPin,
   MessageSquare,
   Trophy,
+  Users,
   Video,
   Wallet,
   Zap,
@@ -24,10 +29,14 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type {
+  AttemptCount,
+  AverageScorer,
   DefaultedPayment,
+  MockResult,
   NewDiscussion,
   QuizAchiever,
   RecentBatch,
+  RecentCertificate,
   ReportedByCourse,
   TimeSpent,
   TodayClass,
@@ -124,6 +133,30 @@ function inr(n: number): string {
   return `₹${Math.round(n).toLocaleString("en-IN")}`;
 }
 
+/**
+ * A time of day as India reads it. These panels render on the server (UTC),
+ * where date-fns `format` printed a 10:30 AM IST class as "5:00 AM"; pinning
+ * the zone to Asia/Kolkata shows the real class time wherever it renders.
+ */
+function istTime(d: Date): string {
+  return d.toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+/**
+ * "Priya, Rahul, Amit +5 more" — the first few learners by name, then a count
+ * of the rest. "50 students hain batch me to bhi maximum 10 naam dikhe."
+ */
+function namePreview(names: string[], total: number): string {
+  if (names.length === 0) return "No learners yet";
+  const more = total - names.length;
+  return more > 0 ? `${names.join(", ")} +${more} more` : names.join(", ");
+}
+
 /** Seconds as the office reads them: "3h 20m", "18m", "—" for nothing. */
 function duration(seconds: number): string {
   if (!seconds) return "—";
@@ -187,10 +220,10 @@ export function TodayClassesPanel({
           {items.map((c) => (
             <li key={c.id} className={row}>
               <div className="w-20 shrink-0 pt-0.5 text-xs tabular-nums">
-                <div className="font-medium">{format(c.startsAt, "h:mm a")}</div>
+                <div className="font-medium">{istTime(c.startsAt)}</div>
                 {c.endsAt && (
                   <div className="text-muted-foreground">
-                    {format(c.endsAt, "h:mm a")}
+                    {istTime(c.endsAt)}
                   </div>
                 )}
               </div>
@@ -212,6 +245,14 @@ export function TodayClassesPanel({
                     </span>
                   )}
                 </div>
+                {c.students.length > 0 && (
+                  <div className="text-muted-foreground mt-0.5 flex items-center gap-1 text-xs">
+                    <Users className="size-3 shrink-0" />
+                    <span className="truncate">
+                      {namePreview(c.students, c.studentCount)}
+                    </span>
+                  </div>
+                )}
               </div>
               <div className="shrink-0">{classStatus(c.status)}</div>
             </li>
@@ -255,6 +296,20 @@ export function RecentBatchesPanel({
                   {b.course}
                   {b.instructor && ` · ${b.instructor}`}
                 </div>
+                {b.students.length > 0 && (
+                  <div className="text-muted-foreground mt-0.5 flex items-center gap-1 text-xs">
+                    <Users className="size-3 shrink-0" />
+                    <span className="truncate">
+                      {namePreview(b.students, b.enrolled)}
+                    </span>
+                  </div>
+                )}
+                {b.classesTotal > 0 && (
+                  <div className="text-muted-foreground truncate text-xs">
+                    {b.classesHeld} of {b.classesTotal} classes held
+                    {b.endDate && ` · ends ${format(b.endDate, "d MMM yyyy")}`}
+                  </div>
+                )}
               </div>
               <div className="shrink-0 text-right">
                 <div className="text-sm font-medium tabular-nums">
@@ -555,6 +610,242 @@ function Leaderboard({
                 <div className="text-muted-foreground text-xs tabular-nums">
                   {a.score}/{a.maxScore}
                   {showAttempt && ` · attempt ${a.attemptNo}`}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+// ── Average quiz score ───────────────────────────────────────────────────────
+
+/** "Average ho score ka — total attempted quiz ka." Highest average first. */
+export function AverageScorersPanel({
+  items,
+  base,
+}: {
+  items: AverageScorer[];
+  base: string;
+}) {
+  return (
+    <Panel
+      title="Average quiz score"
+      icon={Gauge}
+      description="Mean result across every quiz sat"
+      href={`${base}/performance`}
+    >
+      {items.length === 0 ? (
+        <Empty>No quizzes have been graded yet.</Empty>
+      ) : (
+        <ol>
+          {items.map((a, i) => (
+            <li key={a.studentId} className={row}>
+              <span className="text-muted-foreground w-4 shrink-0 pt-0.5 text-xs tabular-nums">
+                {i + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{a.student}</div>
+                <div className="text-muted-foreground truncate text-xs">
+                  over {a.quizzes} {a.quizzes === 1 ? "quiz" : "quizzes"}
+                </div>
+              </div>
+              <div className="shrink-0 text-sm font-medium tabular-nums">
+                {a.avgPercent}%
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Panel>
+  );
+}
+
+// ── Recently issued certificates ─────────────────────────────────────────────
+
+/** "Recently issued certificate list." Newest awards, each a learner + course. */
+export function RecentCertificatesPanel({
+  items,
+  total,
+  base,
+}: {
+  items: RecentCertificate[];
+  total: number;
+  base: string;
+}) {
+  return (
+    <Panel
+      title="Recent certificates"
+      icon={Award}
+      description={total === 0 ? "None issued yet." : "The latest awards issued"}
+      href={`${base}/certificates`}
+      total={total}
+      shown={items.length}
+    >
+      {items.length === 0 ? (
+        <Empty>No certificates have been issued yet.</Empty>
+      ) : (
+        <ul>
+          {items.map((c) => (
+            <li key={c.id} className={row}>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{c.student}</div>
+                <div className="text-muted-foreground truncate text-xs">
+                  {c.course ?? "Certificate"} · {c.serialNumber}
+                </div>
+              </div>
+              <div className="text-muted-foreground shrink-0 text-xs">
+                {format(c.issuedAt, "d MMM yyyy")}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+// ── Mock-exam pass / fail ────────────────────────────────────────────────────
+
+export function MockExamPanel({
+  passed,
+  failed,
+  base,
+}: {
+  passed: MockResult[];
+  failed: MockResult[];
+  base: string;
+}) {
+  return (
+    <Panel
+      title="Mock exam results"
+      icon={ClipboardCheck}
+      description="Passed and failed, by each exam's own pass mark"
+      href={`${base}/quizzes`}
+      className="lg:col-span-2"
+    >
+      <div className="grid gap-6 sm:grid-cols-2">
+        <MockList
+          heading="Passed"
+          icon={Trophy}
+          items={passed}
+          tone="text-emerald-600 dark:text-emerald-400"
+          emptyMeans="No one has passed a mock exam yet."
+        />
+        <MockList
+          heading="Failed"
+          icon={Flag}
+          items={failed}
+          tone="text-rose-600 dark:text-rose-400"
+          emptyMeans="No failed mock-exam attempts."
+        />
+      </div>
+    </Panel>
+  );
+}
+
+function MockList({
+  heading,
+  icon: Icon,
+  items,
+  tone,
+  emptyMeans,
+}: {
+  heading: string;
+  icon: LucideIcon;
+  items: MockResult[];
+  tone: string;
+  emptyMeans: string;
+}) {
+  return (
+    <div>
+      <div className="text-muted-foreground mb-2 flex items-center gap-1.5 text-xs font-medium">
+        <Icon className="size-3.5" /> {heading}
+      </div>
+      {items.length === 0 ? (
+        <p className="text-muted-foreground py-3 text-sm">{emptyMeans}</p>
+      ) : (
+        <ol>
+          {items.map((r, i) => (
+            <li key={`${r.studentId}-${r.quiz}-${i}`} className={row}>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{r.student}</div>
+                <div className="text-muted-foreground truncate text-xs">
+                  {r.quiz} · pass {r.passingScore}%
+                </div>
+              </div>
+              <div
+                className={`shrink-0 text-sm font-medium tabular-nums ${tone}`}
+              >
+                {r.percent}%
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+// ── Quiz attempts (most / fewest) ────────────────────────────────────────────
+
+export function AttemptsPanel({
+  most,
+  fewest,
+  base,
+}: {
+  most: AttemptCount[];
+  fewest: AttemptCount[];
+  base: string;
+}) {
+  return (
+    <Panel
+      title="Quiz attempts"
+      icon={Repeat}
+      description="Who has sat the most quizzes, and the fewest"
+      href={`${base}/quizzes`}
+      className="lg:col-span-2"
+    >
+      <div className="grid gap-6 sm:grid-cols-2">
+        <AttemptList heading="Most attempts" items={most} emptyMeans="No quiz attempts yet." />
+        <AttemptList heading="Fewest attempts" items={fewest} emptyMeans="No quiz attempts yet." />
+      </div>
+    </Panel>
+  );
+}
+
+function AttemptList({
+  heading,
+  items,
+  emptyMeans,
+}: {
+  heading: string;
+  items: AttemptCount[];
+  emptyMeans: string;
+}) {
+  return (
+    <div>
+      <div className="text-muted-foreground mb-2 flex items-center gap-1.5 text-xs font-medium">
+        <Hourglass className="size-3.5" /> {heading}
+      </div>
+      {items.length === 0 ? (
+        <p className="text-muted-foreground py-3 text-sm">{emptyMeans}</p>
+      ) : (
+        <ol>
+          {items.map((a, i) => (
+            <li key={a.studentId} className={row}>
+              <span className="text-muted-foreground w-4 shrink-0 pt-0.5 text-xs tabular-nums">
+                {i + 1}
+              </span>
+              <div className="min-w-0 flex-1 truncate text-sm font-medium">
+                {a.student}
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="text-sm font-medium tabular-nums">{a.attempts}</div>
+                <div className="text-muted-foreground text-xs tabular-nums">
+                  {a.quizzes} {a.quizzes === 1 ? "quiz" : "quizzes"}
                 </div>
               </div>
             </li>

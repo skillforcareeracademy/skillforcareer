@@ -38,11 +38,16 @@ export interface DashboardScope {
 }
 
 /** Midnight-to-midnight for the server's day. */
+// "Today" is the academy's day in India, not the server's. The VPS runs in
+// UTC, so `setHours(0,...)` floored to the wrong midnight and a 10:30 AM IST
+// class landed under the previous UTC day (and read back as "5:00 AM"). Floor
+// in IST and return the two instants as UTC, which is what the DB stores.
+const IST_OFFSET_MS = 330 * 60_000; // Asia/Kolkata, +05:30
 function todayRange(now = new Date()) {
-  const from = new Date(now);
-  from.setHours(0, 0, 0, 0);
-  const to = new Date(from);
-  to.setDate(to.getDate() + 1);
+  const shifted = new Date(now.getTime() + IST_OFFSET_MS);
+  shifted.setUTCHours(0, 0, 0, 0);
+  const from = new Date(shifted.getTime() - IST_OFFSET_MS);
+  const to = new Date(from.getTime() + 24 * 60 * 60_000);
   return { from, to };
 }
 
@@ -96,7 +101,17 @@ export interface TodayClass {
   course: string | null;
   batch: string | null;
   isOffline: boolean;
+  /** First few learners in the class's batch, so the office can tell whose it is. */
+  students: string[];
+  /** How many are enrolled in that batch in all (names show the first handful). */
+  studentCount: number;
 }
+
+/** Up to this many names are shown inline; the rest fold into "+N more". */
+const NAME_PREVIEW = 8;
+const ACTIVE_ENROLMENT = {
+  status: { in: ["ACTIVE", "COMPLETED"] as ("ACTIVE" | "COMPLETED")[] },
+};
 
 /**
  * Every class scheduled today — all instructors for an admin, only their own
@@ -140,7 +155,18 @@ export async function getTodayClasses(
         location: true,
         host: { select: { name: true } },
         course: { select: { title: true } },
-        batch: { select: { name: true } },
+        batch: {
+          select: {
+            name: true,
+            enrolledCount: true,
+            enrollments: {
+              where: ACTIVE_ENROLMENT,
+              take: NAME_PREVIEW,
+              orderBy: { createdAt: "asc" },
+              select: { user: { select: { name: true } } },
+            },
+          },
+        },
       },
     }),
     prisma.meeting.count({ where }),
@@ -159,6 +185,8 @@ export async function getTodayClasses(
       batch: m.batch?.name ?? null,
       // A venue is what separates an offline class from a live one here.
       isOffline: Boolean(m.location),
+      students: m.batch?.enrollments.map((e) => e.user.name) ?? [],
+      studentCount: m.batch?.enrolledCount ?? 0,
     })),
   };
 }
@@ -175,6 +203,12 @@ export interface RecentBatch {
   enrolled: number;
   capacity: number | null;
   startDate: Date | null;
+  endDate: Date | null;
+  /** First few learners, so a batch is recognisable without opening it. */
+  students: string[];
+  /** Classes held (ended) out of how many the batch has on its calendar. */
+  classesHeld: number;
+  classesTotal: number;
 }
 
 export async function getRecentBatches(
@@ -204,12 +238,31 @@ export async function getRecentBatches(
         enrolledCount: true,
         capacity: true,
         startDate: true,
+        endDate: true,
         course: { select: { title: true } },
         instructor: { select: { name: true } },
+        enrollments: {
+          where: ACTIVE_ENROLMENT,
+          take: NAME_PREVIEW,
+          orderBy: { createdAt: "asc" },
+          select: { user: { select: { name: true } } },
+        },
+        _count: { select: { meetings: true } },
       },
     }),
     prisma.batch.count({ where }),
   ]);
+
+  // Held classes for the whole page in one grouped query, not one per batch.
+  const heldByBatch = new Map<string, number>();
+  if (rows.length) {
+    const held = await prisma.meeting.groupBy({
+      by: ["batchId"],
+      where: { batchId: { in: rows.map((b) => b.id) }, status: "ENDED" },
+      _count: { _all: true },
+    });
+    for (const h of held) if (h.batchId) heldByBatch.set(h.batchId, h._count._all);
+  }
 
   return {
     total,
@@ -223,6 +276,10 @@ export async function getRecentBatches(
       enrolled: b.enrolledCount,
       capacity: b.capacity,
       startDate: b.startDate,
+      endDate: b.endDate,
+      students: b.enrollments.map((e) => e.user.name),
+      classesHeld: heldByBatch.get(b.id) ?? 0,
+      classesTotal: b._count.meetings,
     })),
   };
 }
@@ -726,4 +783,221 @@ export async function getTimeSpentLeaders(
     quizSeconds: t.quiz,
     totalSeconds: t.total,
   }));
+}
+
+// ── Average quiz score ───────────────────────────────────────────────────────
+
+export interface AverageScorer {
+  studentId: string;
+  student: string;
+  /** Mean of score/maxScore across their submitted quizzes, as a 0–100 figure. */
+  avgPercent: number;
+  /** How many graded attempts that average is over. */
+  quizzes: number;
+}
+
+/**
+ * "Total attempted quiz me jo score aaya hai uska average." Each learner's mean
+ * quiz result across everything they have sat, highest average first — the
+ * lowest end of the same list is a click away on the quizzes page.
+ */
+export async function getAverageScorers(
+  scope: DashboardScope = {},
+  limit = 5,
+): Promise<AverageScorer[]> {
+  const course = await courseFilter(scope);
+  const rows = await prisma.$queryRaw<
+    { studentId: string; student: string; avgPercent: unknown; quizzes: bigint }[]
+  >`
+    SELECT a.studentId                       AS studentId,
+           u.name                            AS student,
+           AVG(a.score / a.maxScore) * 100   AS avgPercent,
+           COUNT(*)                          AS quizzes
+      FROM \`QuizAttempt\` a
+      JOIN \`User\` u ON u.id = a.studentId
+      JOIN \`Quiz\` q ON q.id = a.quizId
+     WHERE a.submittedAt IS NOT NULL
+       AND a.score IS NOT NULL
+       AND a.maxScore > 0
+       ${courseSql(course)}
+     GROUP BY a.studentId, u.name
+     ORDER BY avgPercent DESC, quizzes DESC
+     LIMIT ${limit}`;
+  return rows.map((r) => ({
+    studentId: r.studentId,
+    student: r.student,
+    avgPercent: Math.round(Number(r.avgPercent) * 10) / 10,
+    quizzes: Number(r.quizzes),
+  }));
+}
+
+// ── Recently issued certificates ─────────────────────────────────────────────
+
+export interface RecentCertificate {
+  id: string;
+  student: string;
+  course: string | null;
+  serialNumber: string;
+  issuedAt: Date;
+}
+
+/** "Recently issued certificate list." The newest awards across the platform. */
+export async function getRecentCertificates(
+  scope: DashboardScope = {},
+  limit = 5,
+): Promise<{ items: RecentCertificate[]; total: number }> {
+  const course = await courseFilter(scope);
+  const where: Record<string, unknown> = { status: "ISSUED" };
+  if (course) {
+    where.courseId = typeof course === "string" ? course : { in: course.in };
+  }
+
+  const [rows, total] = await Promise.all([
+    prisma.certificate.findMany({
+      where,
+      orderBy: { issuedAt: "desc" },
+      take: limit,
+      select: {
+        id: true,
+        serialNumber: true,
+        issuedAt: true,
+        user: { select: { name: true } },
+        course: { select: { title: true } },
+      },
+    }),
+    prisma.certificate.count({ where }),
+  ]);
+
+  return {
+    total,
+    items: rows.map((c) => ({
+      id: c.id,
+      student: c.user.name,
+      course: c.course?.title ?? null,
+      serialNumber: c.serialNumber,
+      issuedAt: c.issuedAt,
+    })),
+  };
+}
+
+// ── Mock-exam pass / fail ────────────────────────────────────────────────────
+
+export interface MockResult {
+  studentId: string;
+  student: string;
+  quiz: string;
+  /** Their result, 0–100. */
+  percent: number;
+  /** The mark this exam passes at. */
+  passingScore: number;
+  takenAt: Date;
+}
+
+/**
+ * "Exam mock quiz me failed students ki list and passed students ki list."
+ * A mock exam is an EXAM-type quiz; its own `passingScore` decides which side
+ * each submitted attempt falls on. Most recent first on both lists.
+ */
+export async function getMockExamResults(
+  scope: DashboardScope = {},
+  limit = 5,
+): Promise<{ passed: MockResult[]; failed: MockResult[] }> {
+  const course = await courseFilter(scope);
+
+  const side = (passed: boolean) =>
+    prisma.$queryRaw<
+      {
+        studentId: string;
+        student: string;
+        quiz: string | null;
+        percent: unknown;
+        passingScore: number;
+        takenAt: Date;
+      }[]
+    >`
+      SELECT a.studentId                           AS studentId,
+             u.name                                AS student,
+             q.title                               AS quiz,
+             (a.score / a.maxScore) * 100          AS percent,
+             q.passingScore                        AS passingScore,
+             COALESCE(a.submittedAt, a.startedAt)  AS takenAt
+        FROM \`QuizAttempt\` a
+        JOIN \`User\` u ON u.id = a.studentId
+        JOIN \`Quiz\` q ON q.id = a.quizId
+       WHERE q.quizType = 'EXAM'
+         AND a.submittedAt IS NOT NULL
+         AND a.score IS NOT NULL
+         AND a.maxScore > 0
+         ${courseSql(course)}
+         AND (a.score / a.maxScore) * 100 ${passed ? Prisma.sql`>=` : Prisma.sql`<`} q.passingScore
+       ORDER BY a.submittedAt DESC
+       LIMIT ${limit}`;
+
+  const map = (
+    rows: Awaited<ReturnType<typeof side>>,
+  ): MockResult[] =>
+    rows.map((r) => ({
+      studentId: r.studentId,
+      student: r.student,
+      quiz: r.quiz ?? "—",
+      percent: Math.round(Number(r.percent) * 10) / 10,
+      passingScore: Number(r.passingScore),
+      takenAt: new Date(r.takenAt),
+    }));
+
+  const [passed, failed] = await Promise.all([side(true), side(false)]);
+  return { passed: map(passed), failed: map(failed) };
+}
+
+// ── Quiz attempts (most / fewest) ────────────────────────────────────────────
+
+export interface AttemptCount {
+  studentId: string;
+  student: string;
+  /** Total graded attempts. */
+  attempts: number;
+  /** Across how many distinct quizzes. */
+  quizzes: number;
+}
+
+/**
+ * "Quiz in minimum and maximum attempt." Who has sat the most quiz attempts,
+ * and who the fewest — two ends of the same list, the busiest first on each.
+ */
+export async function getAttemptLeaders(
+  scope: DashboardScope = {},
+  limit = 5,
+): Promise<{ most: AttemptCount[]; fewest: AttemptCount[] }> {
+  const course = await courseFilter(scope);
+
+  const side = (dir: Prisma.Sql) =>
+    prisma.$queryRaw<
+      { studentId: string; student: string; attempts: bigint; quizzes: bigint }[]
+    >`
+      SELECT a.studentId               AS studentId,
+             u.name                    AS student,
+             COUNT(*)                  AS attempts,
+             COUNT(DISTINCT a.quizId)  AS quizzes
+        FROM \`QuizAttempt\` a
+        JOIN \`User\` u ON u.id = a.studentId
+        JOIN \`Quiz\` q ON q.id = a.quizId
+       WHERE a.submittedAt IS NOT NULL
+         ${courseSql(course)}
+       GROUP BY a.studentId, u.name
+       ORDER BY attempts ${dir}
+       LIMIT ${limit}`;
+
+  const map = (rows: Awaited<ReturnType<typeof side>>): AttemptCount[] =>
+    rows.map((r) => ({
+      studentId: r.studentId,
+      student: r.student,
+      attempts: Number(r.attempts),
+      quizzes: Number(r.quizzes),
+    }));
+
+  const [most, fewest] = await Promise.all([
+    side(Prisma.sql`DESC`),
+    side(Prisma.sql`ASC`),
+  ]);
+  return { most: map(most), fewest: map(fewest) };
 }

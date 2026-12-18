@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
   Table,
@@ -46,6 +47,12 @@ interface DataTableProps<T> {
    *  horizontally-scrolling table (which stays for md and up). */
   renderCard?: (row: T) => ReactNode;
   /**
+   * When provided, a row becomes a link to this URL — the whole row is
+   * clickable and opens the thing it describes (a learner's profile, a batch).
+   * Opt-in, so tables whose rows carry their own buttons stay as they are.
+   */
+  rowHref?: (row: T) => string;
+  /**
    * Remember the reader's column widths under this name.
    *
    * Widths are a per-person preference about their own screen, so they live in
@@ -68,8 +75,10 @@ export function DataTable<T>({
   toolbar,
   footer,
   renderCard,
+  rowHref,
   storageKey,
 }: DataTableProps<T>) {
+  const router = useRouter();
   const [widths, setWidths] = useState<Record<string, number>>({});
   const drag = useRef<{ key: string; startX: number; startW: number } | null>(null);
 
@@ -207,8 +216,14 @@ export function DataTable<T>({
                 </TableCell>
               </TableRow>
             ) : (
-              data.map((row) => (
-                <TableRow key={rowKey(row)}>
+              data.map((row) => {
+                const href = rowHref?.(row);
+                return (
+                <TableRow
+                  key={rowKey(row)}
+                  className={href ? "cursor-pointer hover:bg-muted/50" : undefined}
+                  onClick={href ? () => router.push(href) : undefined}
+                >
                   {columns.map((c) => (
                     <TableCell
                       key={c.key}
@@ -223,7 +238,8 @@ export function DataTable<T>({
                     </TableCell>
                   ))}
                 </TableRow>
-              ))
+                );
+              })
             )}
           </TableBody>
         </Table>
