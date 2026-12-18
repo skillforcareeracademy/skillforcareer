@@ -10,6 +10,7 @@ import {
   FolderArchive,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { startDownload } from "@/lib/download";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -256,12 +257,10 @@ export function ExportDialog({
                 {sampleKinds.map((k) => (
                   <DropdownMenuItem
                     key={k.key}
-                    render={
-                      <a href={`${url}&sample=1&kind=${k.key}`} download>
-                        {k.label}
-                      </a>
-                    }
-                  />
+                    onClick={() => startDownload(`${url}&sample=1&kind=${k.key}`)}
+                  >
+                    {k.label}
+                  </DropdownMenuItem>
                 ))}
                 </DropdownMenuGroup>
               </DropdownMenuContent>
@@ -269,8 +268,7 @@ export function ExportDialog({
           ) : sampleSheet ? (
             <Button
               variant="outline"
-              nativeButton={false}
-              render={<a href={`${url}&sample=1`} download />}
+              onClick={() => startDownload(`${url}&sample=1`)}
             >
               <FileSpreadsheet className="size-4" /> Blank sample sheet
             </Button>
@@ -279,15 +277,11 @@ export function ExportDialog({
           )}
           <div className="flex flex-wrap gap-2">
             {bundleUrl && (
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={<a href={bundleUrl} download />}
-              >
+              <Button variant="outline" onClick={() => startDownload(bundleUrl)}>
                 <FolderArchive className="size-4" /> {bundleLabel}
               </Button>
             )}
-            <Button nativeButton={false} render={<a href={url} download />}>
+            <Button onClick={() => startDownload(url)}>
               <Download className="size-4" /> Download
             </Button>
           </div>

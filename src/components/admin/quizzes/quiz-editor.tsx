@@ -86,6 +86,7 @@ interface DuplicateScan {
 }
 import { QuizGenerateDialog } from "@/components/admin/quizzes/quiz-generate-dialog";
 import { SampleSheetMenu } from "@/components/shared/sample-sheet-menu";
+import { startDownload } from "@/lib/download";
 import { RelatedContent } from "@/components/shared/related-content";
 import { QUIZ_TYPES, QUIZ_TYPE_LABEL } from "@/lib/validations/quiz";
 
@@ -810,8 +811,9 @@ export function QuizEditor({
               {canExport && (
                 <Button
                   variant="outline"
-                  nativeButton={false}
-                  render={<a href={`/api/quizzes/${quiz.id}/questions/export`} download />}
+                  onClick={() =>
+                    startDownload(`/api/quizzes/${quiz.id}/questions/export`)
+                  }
                 >
                   <Download className="size-4" /> Export
                 </Button>

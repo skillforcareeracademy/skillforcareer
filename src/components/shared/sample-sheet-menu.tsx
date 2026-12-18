@@ -7,6 +7,7 @@ import {
   type TemplateKind,
 } from "@/lib/question-csv";
 import { Button } from "@/components/ui/button";
+import { startDownload } from "@/lib/download";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,12 +52,10 @@ export function SampleSheetMenu({
           {(TEMPLATE_KINDS as readonly TemplateKind[]).map((kind) => (
             <DropdownMenuItem
               key={kind}
-              render={
-                <a href={`${endpoint}?type=${kind}`} download>
-                  {TEMPLATE_KIND_LABEL[kind]}
-                </a>
-              }
-            />
+              onClick={() => startDownload(`${endpoint}?type=${kind}`)}
+            >
+              {TEMPLATE_KIND_LABEL[kind]}
+            </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
       </DropdownMenuContent>
