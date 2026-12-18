@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api-client";
+import { metaPixelTrack } from "@/lib/meta-pixel";
 import {
   loadRazorpay,
   openRazorpay,
@@ -245,12 +246,27 @@ export function CheckoutPanel({
         theme: { color: "#e11d48" },
         handler: async (resp) => {
           try {
-            await api.post("/api/payments/verify", {
-              paymentId: session.paymentId,
-              razorpayOrderId: resp.razorpay_order_id,
-              razorpayPaymentId: resp.razorpay_payment_id,
-              razorpaySignature: resp.razorpay_signature,
-            });
+            const vr = await api.post<{ purchaseEventId?: string }>(
+              "/api/payments/verify",
+              {
+                paymentId: session.paymentId,
+                razorpayOrderId: resp.razorpay_order_id,
+                razorpayPaymentId: resp.razorpay_payment_id,
+                razorpaySignature: resp.razorpay_signature,
+              },
+            );
+            // Mirror the server's Purchase event, same id so Meta dedups.
+            metaPixelTrack(
+              "Purchase",
+              {
+                value: payable,
+                currency: "INR",
+                content_name: course.title,
+                content_ids: [course.id],
+                content_type: "product",
+              },
+              vr.purchaseEventId,
+            );
             toast.success("Payment successful — you're enrolled.");
             router.push(`/student/learn/${course.slug}`);
           } catch (err) {

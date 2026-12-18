@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { User, Mail } from "lucide-react";
 import { registerSchema, type RegisterInput } from "@/lib/validations/auth";
 import { api, ApiError } from "@/lib/api-client";
+import { metaPixelTrack } from "@/lib/meta-pixel";
 import { AuthCard } from "./auth-card";
 import { Input } from "@/components/ui/input";
 import { Field } from "./field";
@@ -40,10 +41,12 @@ export function RegisterForm({
 
   async function onSubmit(values: RegisterInput) {
     try {
-      const res = await api.post<{ email: string; devOtp?: string }>(
+      const res = await api.post<{ email: string; eventId?: string; devOtp?: string }>(
         "/api/auth/register",
         values,
       );
+      // Mirror the server's CompleteRegistration event, same id so Meta dedups.
+      metaPixelTrack("CompleteRegistration", undefined, res.eventId);
       toast.success("Verification code sent to your email.");
       if (res.devOtp) toast.info(`Dev code: ${res.devOtp}`);
       router.push(`${ROUTES.verifyOtp}?email=${encodeURIComponent(res.email)}${nextQuery}`);

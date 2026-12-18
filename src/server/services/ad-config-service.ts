@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
+import { cached, clearMemo } from "./memo";
+import { checkMetaToken, subscribePageToLeadgen } from "@/lib/ad-leads";
 
 /**
  * The academy's ad-platform connection settings.
@@ -23,6 +25,10 @@ export interface MetaConfig {
   pageToken: string;
   verifyToken: string;
   graphVersion: string;
+  /** Conversions API + browser Pixel. */
+  pixelId: string;
+  capiToken: string;
+  testEventCode: string;
 }
 
 export interface GoogleConfig {
@@ -49,8 +55,29 @@ export async function getMetaConfig(): Promise<MetaConfig> {
     pageToken: r?.metaPageToken || env.META_PAGE_ACCESS_TOKEN || "",
     verifyToken: r?.metaVerifyToken || env.META_VERIFY_TOKEN || "",
     graphVersion: env.META_GRAPH_VERSION || "v21.0",
+    pixelId: r?.metaPixelId || env.META_PIXEL_ID || "",
+    capiToken: r?.metaCapiToken || env.META_CAPI_TOKEN || "",
+    testEventCode: r?.metaTestEventCode || env.META_TEST_EVENT_CODE || "",
   };
 }
+
+const PIXEL_MEMO = "meta-pixel-id";
+
+/**
+ * Just the browser Pixel id, for the public root layout — which runs on every
+ * page. Memoised for five minutes so the far-off AdConfig row is not read on
+ * every visit (the same reasoning as the tracking IDs), and dropped on save.
+ * Validated to a plain numeric id because it is interpolated into a script tag.
+ */
+export const getPublicMetaPixelId = (): Promise<string> =>
+  cached(PIXEL_MEMO, 300_000, async () => {
+    try {
+      const cfg = await getMetaConfig();
+      return /^\d{5,}$/.test(cfg.pixelId) ? cfg.pixelId : "";
+    } catch {
+      return "";
+    }
+  });
 
 /** The effective Google config — DB first, env as fallback. */
 export async function getGoogleConfig(): Promise<GoogleConfig> {
@@ -61,6 +88,15 @@ export async function getGoogleConfig(): Promise<GoogleConfig> {
 /** Meta capture is live once we can both verify the signature and read a lead. */
 export function metaReady(c: MetaConfig): boolean {
   return Boolean(c.appSecret && c.pageToken);
+}
+
+/**
+ * The Conversions API is live once we have a Pixel to attribute events to and a
+ * token to send them with. Independent of lead capture — a client can run
+ * conversions without ever wiring the lead webhook, and vice versa.
+ */
+export function capiReady(c: MetaConfig): boolean {
+  return Boolean(c.pixelId && c.capiToken);
 }
 
 /** Google capture is live once the shared key is set. */
@@ -83,6 +119,11 @@ export interface AdConfigStatus {
     connected: boolean;
     /** A field is still coming from env — there is no DB row, or it is blank. */
     fromEnv: boolean;
+    /** Conversions API + Pixel. */
+    pixelId: string;
+    testEventCode: string;
+    hasCapiToken: boolean;
+    capiConnected: boolean;
   };
   google: {
     hasKey: boolean;
@@ -104,6 +145,10 @@ export async function adConfigStatus(): Promise<AdConfigStatus> {
       hasPageToken: Boolean(meta.pageToken),
       connected: metaReady(meta),
       fromEnv: Boolean(!r?.metaAppSecret && env.META_APP_SECRET),
+      pixelId: meta.pixelId,
+      testEventCode: meta.testEventCode,
+      hasCapiToken: Boolean(meta.capiToken),
+      capiConnected: capiReady(meta),
     },
     google: {
       hasKey: Boolean(google.leadsKey),
@@ -125,7 +170,52 @@ export interface AdConfigInput {
   metaPageId?: string;
   metaPageToken?: string;
   metaVerifyToken?: string;
+  metaPixelId?: string;
+  metaCapiToken?: string;
+  metaTestEventCode?: string;
   googleLeadsKey?: string;
+}
+
+export interface MetaLeadSetup {
+  tokenOk: boolean;
+  pageName?: string;
+  subscribed: boolean;
+  message: string;
+}
+
+/**
+ * After the Meta keys are saved, prove the lead pipe actually works end to end:
+ * the Page Access Token is alive (the usual culprit is one that silently
+ * expired), and the Page is subscribed to this app's `leadgen` webhook (the step
+ * that saving keys here does NOT do, and that Meta needs before it will ever call
+ * the webhook). Returns a message the Ads screen shows the admin.
+ */
+export async function verifyMetaLeadSetup(): Promise<MetaLeadSetup> {
+  const cfg = await getMetaConfig();
+  if (!cfg.pageToken || !cfg.pageId) {
+    return {
+      tokenOk: false,
+      subscribed: false,
+      message: "Add the Page ID and a Page Access Token to start receiving leads.",
+    };
+  }
+  const token = await checkMetaToken(cfg);
+  if (!token.ok) {
+    return {
+      tokenOk: false,
+      subscribed: false,
+      message: `Page token not working: ${token.error} — generate a long-lived Page token (Meta's default ones expire in about an hour) and paste it again.`,
+    };
+  }
+  const sub = await subscribePageToLeadgen(cfg);
+  return {
+    tokenOk: true,
+    pageName: token.pageName,
+    subscribed: sub.ok,
+    message: sub.ok
+      ? `Connected to “${token.pageName}” and subscribed to the lead webhook — new ad leads now arrive on their own.`
+      : `Token is valid (“${token.pageName}”), but subscribing the Page to leads failed: ${sub.error}`,
+  };
 }
 
 export async function setAdConfig(
@@ -142,6 +232,9 @@ export async function setAdConfig(
   assign("metaPageId");
   assign("metaPageToken");
   assign("metaVerifyToken");
+  assign("metaPixelId");
+  assign("metaCapiToken");
+  assign("metaTestEventCode");
   assign("googleLeadsKey");
 
   await prisma.adConfig.upsert({
@@ -149,4 +242,6 @@ export async function setAdConfig(
     create: { id: SINGLETON, ...data, updatedBy: updatedBy ?? null },
     update: { ...data, updatedBy: updatedBy ?? null },
   });
+  // A new Pixel id must be live on the next page view, not a memo-TTL later.
+  clearMemo(PIXEL_MEMO);
 }

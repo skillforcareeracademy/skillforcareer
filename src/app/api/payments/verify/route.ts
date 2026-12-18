@@ -22,6 +22,6 @@ const bodySchema = z.object({
 export const POST = withRoute(async (req) => {
   await requireApiUser();
   const input = bodySchema.parse(await req.json().catch(() => ({})));
-  const { slug } = await verifyAndFulfillCheckout(input);
-  return ok({ slug, message: "Payment confirmed." });
+  const { slug, purchaseEventId } = await verifyAndFulfillCheckout(input);
+  return ok({ slug, purchaseEventId, message: "Payment confirmed." });
 });

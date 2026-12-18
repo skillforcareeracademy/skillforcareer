@@ -1088,6 +1088,12 @@ model AdConfig {
   metaPageId      String?
   metaPageToken   String?  @db.Text
   metaVerifyToken String?
+  // Conversions API (server → Meta) + the matching browser Pixel. The Pixel /
+  // Dataset ID is public (it ships in the page), the CAPI token is a secret, and
+  // the test-event code is an optional handle for Events Manager's test view.
+  metaPixelId       String?
+  metaCapiToken     String? @db.Text
+  metaTestEventCode String?
   googleLeadsKey  String?
   updatedAt       DateTime @updatedAt
   updatedBy       String?

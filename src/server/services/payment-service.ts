@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notify, notifyStaff } from "./notification-service";
+import { trackPurchase } from "./meta-conversions-service";
+import { splitName } from "@/lib/name";
 import { Prisma } from "@/generated/prisma/client";
 import { AppError } from "@/lib/api/errors";
 import { bumpCourseEnrollmentCount } from "@/server/repositories/counters";
@@ -1416,7 +1418,7 @@ export async function fulfillPaidCheckout(
       netAmount: true,
       metadata: true,
       course: { select: { slug: true, title: true } },
-      user: { select: { name: true, email: true } },
+      user: { select: { name: true, email: true, phone: true } },
     },
   });
   if (!payment) throw AppError.notFound("Payment not found.");
@@ -1443,6 +1445,31 @@ export async function fulfillPaidCheckout(
   }
 
   // We own fulfilment for this payment.
+
+  // Tell Meta a purchase happened — once, from here, so it fires whether the
+  // browser confirmed it or the webhook did (this block runs for exactly one of
+  // the two). The event id is derived from the payment id so the browser Pixel's
+  // own Purchase is folded into this one rather than double-counted.
+  {
+    const { first, last } = splitName(payment.user?.name);
+    trackPurchase({
+      eventId: `purchase_${payment.id}`,
+      actionSource: "website",
+      user: {
+        email: payment.user?.email ?? null,
+        phone: payment.user?.phone ?? null,
+        firstName: first,
+        lastName: last,
+        externalId: payment.userId,
+      },
+      customData: {
+        value: num(payment.netAmount),
+        currency: "INR",
+        ...(payment.course?.title ? { content_name: payment.course.title } : {}),
+        ...(payment.courseId ? { content_ids: [payment.courseId], content_type: "product" } : {}),
+      },
+    });
+  }
 
   // Some payments buy something other than a seat on a course. The kind is kept
   // in `metadata` and read here rather than in the route, so the webhook — the
@@ -1601,7 +1628,7 @@ export async function verifyAndFulfillCheckout(input: {
   razorpayOrderId: string;
   razorpayPaymentId: string;
   razorpaySignature: string;
-}): Promise<{ slug: string | null }> {
+}): Promise<{ slug: string | null; purchaseEventId: string }> {
   const ok = verifyCheckoutSignature({
     orderId: input.razorpayOrderId,
     paymentId: input.razorpayPaymentId,
@@ -1621,7 +1648,9 @@ export async function verifyAndFulfillCheckout(input: {
     input.paymentId,
     input.razorpayPaymentId,
   );
-  return { slug };
+  // The same id the server's Purchase event used, so the browser Pixel can fire
+  // its own Purchase (adding the fbp/fbc signals) and Meta dedups the two.
+  return { slug, purchaseEventId: `purchase_${input.paymentId}` };
 }
 
 /** Server-to-server webhook — the authoritative fulfilment path. */

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api-client";
+import { metaPixelTrack } from "@/lib/meta-pixel";
 import { enquirySchema } from "@/lib/validations/lead";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,7 +53,18 @@ export function EnquiryForm({ data }: { data: HomeData<"enquiry"> }) {
     }
     setSubmitting(true);
     try {
-      await api.post("/api/enquiries", parsed.data);
+      const res = await api.post<{ eventId?: string }>(
+        "/api/enquiries",
+        parsed.data,
+      );
+      // Mirror the server's Lead event in the browser, same id so Meta dedups.
+      metaPixelTrack(
+        "Lead",
+        parsed.data.courseInterest
+          ? { content_name: parsed.data.courseInterest }
+          : undefined,
+        res.eventId,
+      );
       setDone(true);
       setForm(blank);
     } catch (err) {

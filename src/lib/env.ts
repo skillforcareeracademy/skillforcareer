@@ -115,6 +115,11 @@ const serverSchema = z.object({
   META_VERIFY_TOKEN: z.string().optional(), // the string Meta echoes back on setup
   META_PAGE_ACCESS_TOKEN: z.string().optional(), // fetches a lead's field answers
   META_GRAPH_VERSION: z.string().default("v21.0"),
+  // Conversions API (server → Meta) + its browser Pixel. All optional: with the
+  // pixel id and token unset the server sends nothing and the Pixel never loads.
+  META_PIXEL_ID: z.string().optional(), // the Pixel / Dataset id, also used by the browser Pixel
+  META_CAPI_TOKEN: z.string().optional(), // the Conversions API access token
+  META_TEST_EVENT_CODE: z.string().optional(), // optional, for Events Manager's test view
   // Google Ads Lead Forms. The form's webhook posts a `google_key` that must
   // equal this; unset = the webhook is off.
   GOOGLE_LEADS_KEY: z.string().optional(),

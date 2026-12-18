@@ -24,6 +24,7 @@ import {
 import { getSessionUser } from "@/lib/auth/api-guard";
 import { isEnrolled } from "@/server/services/enrollment-service";
 import { PurchasePanel } from "@/components/marketing/purchase-panel";
+import { MetaViewContent } from "@/components/shared/meta-view-content";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -194,6 +195,7 @@ export default async function CourseDetailPage({
 
   return (
     <div>
+      <MetaViewContent name={c.title} id={c.id} value={isFree ? undefined : effective} />
       {/* Hero */}
       <section className="relative overflow-hidden bg-gradient-to-br from-rose-600 via-fuchsia-700 to-violet-800 text-white">
         <div

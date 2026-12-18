@@ -14,6 +14,7 @@ import {
   Shuffle,
   Eye,
   EyeOff,
+  TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api-client";
@@ -22,7 +23,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { AdConfigStatus } from "@/server/services/ad-config-service";
+import type {
+  AdConfigStatus,
+  MetaLeadSetup,
+} from "@/server/services/ad-config-service";
 
 /**
  * Connect the ad accounts from inside the panel — the client asked for an Edit /
@@ -138,27 +142,55 @@ function MetaCard({
   const [verifyToken, setVerifyToken] = useState(status.verifyToken);
   const [appSecret, setAppSecret] = useState("");
   const [pageToken, setPageToken] = useState("");
+  const [pixelId, setPixelId] = useState(status.pixelId);
+  const [capiToken, setCapiToken] = useState("");
+  const [testEventCode, setTestEventCode] = useState(status.testEventCode);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [setup, setSetup] = useState<MetaLeadSetup | null>(null);
 
   async function save() {
     setSaving(true);
     try {
-      await api.patch("/api/admin/ad-config", {
-        metaAppId: appId,
-        metaPageId: pageId,
-        metaVerifyToken: verifyToken,
-        // Secrets travel only when freshly typed — an untouched field keeps its value.
-        ...(appSecret ? { metaAppSecret: appSecret } : {}),
-        ...(pageToken ? { metaPageToken: pageToken } : {}),
-      });
+      const res = await api.patch<{ metaSetup: MetaLeadSetup | null }>(
+        "/api/admin/ad-config",
+        {
+          metaAppId: appId,
+          metaPageId: pageId,
+          metaVerifyToken: verifyToken,
+          metaPixelId: pixelId,
+          metaTestEventCode: testEventCode,
+          // Secrets travel only when freshly typed — an untouched field keeps its value.
+          ...(appSecret ? { metaAppSecret: appSecret } : {}),
+          ...(pageToken ? { metaPageToken: pageToken } : {}),
+          ...(capiToken ? { metaCapiToken: capiToken } : {}),
+        },
+      );
       toast.success("Facebook settings saved.");
+      if (res.metaSetup) setSetup(res.metaSetup);
       setAppSecret("");
       setPageToken("");
+      setCapiToken("");
       router.refresh();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Couldn't save.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function testLeads() {
+    setTesting(true);
+    try {
+      const res = await api.patch<{ metaSetup: MetaLeadSetup | null }>(
+        "/api/admin/ad-config",
+        { verifyMeta: true },
+      );
+      if (res.metaSetup) setSetup(res.metaSetup);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Couldn't test.");
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -250,17 +282,82 @@ function MetaCard({
         </div>
       </div>
 
+      {/* Conversions API + Pixel — the outbound half: the site telling Meta
+          when a lead, sign-up or payment happens. Independent of lead capture
+          above, so it has its own connected state. */}
+      <div className="space-y-3 rounded-lg border border-dashed p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+            <TrendingUp className="size-4" /> Conversions API &amp; Pixel
+          </h3>
+          <ConnectedBadge connected={status.capiConnected} />
+        </div>
+        <p className="text-muted-foreground text-xs">
+          Sends Lead, Registration, ViewContent and Purchase events to Meta — the
+          Pixel in the browser and the Conversions API from the server, deduped.
+        </p>
+        <div className="space-y-1.5">
+          <Label htmlFor="meta-pixel-id">Pixel / Dataset ID</Label>
+          <Input
+            id="meta-pixel-id"
+            value={pixelId}
+            placeholder="e.g. 1234567890123456"
+            inputMode="numeric"
+            onChange={(e) => setPixelId(e.target.value)}
+          />
+        </div>
+        <SecretField
+          id="meta-capi-token"
+          label="Conversions API Token"
+          isSet={status.hasCapiToken}
+          value={capiToken}
+          onChange={setCapiToken}
+          placeholder="from Events Manager → Settings"
+        />
+        <div className="space-y-1.5">
+          <Label htmlFor="meta-test-code">Test Event Code (optional)</Label>
+          <Input
+            id="meta-test-code"
+            value={testEventCode}
+            placeholder="TESTxxxxx — only while testing"
+            onChange={(e) => setTestEventCode(e.target.value)}
+          />
+          <p className="text-muted-foreground text-xs">
+            Set this to watch events arrive live in Events Manager &rarr; Test
+            events. Clear it once you&rsquo;re live, or real conversions stay in
+            the test bucket.
+          </p>
+        </div>
+      </div>
+
       <details className="text-xs">
         <summary className="text-muted-foreground cursor-pointer select-none font-medium">
           How to get these
         </summary>
         <ol className="text-muted-foreground mt-2 list-decimal space-y-1 pl-5">
           <li>Create a Meta App at developers.facebook.com (type &ldquo;Business&rdquo;) and add the Webhooks + Lead Ads products.</li>
+          <li><strong>Conversions API:</strong> in Events Manager open your Pixel/Dataset, copy its ID into &ldquo;Pixel / Dataset ID&rdquo;, then Settings → Conversions API → Generate access token and paste it above.</li>
           <li>Request leads_retrieval, pages_manage_ads, pages_read_engagement, pages_show_list and submit for App Review.</li>
           <li>Subscribe the Page to the leadgen webhook with the URL above and the Verify Token you set here.</li>
           <li>Copy the App ID, App Secret, Page ID and a long-lived Page Access Token into the fields above and save.</li>
         </ol>
       </details>
+
+      {/* Live result of "does a real lead actually make it in" — the token is
+          alive and the Page is subscribed to the lead webhook, or exactly what's
+          wrong. The commonest cause of "leads aah rahi hain par dikh nhi rhi" is
+          a Page token that silently expired. */}
+      {setup && (
+        <div
+          className={
+            setup.tokenOk && setup.subscribed
+              ? "rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-950/20 dark:text-emerald-300"
+              : "rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-300"
+          }
+        >
+          {setup.message}
+        </div>
+      )}
 
       <div className="flex items-center justify-between gap-3">
         {leads > 0 ? (
@@ -271,7 +368,15 @@ function MetaCard({
             View these leads <ArrowRight className="size-4" />
           </Link>
         ) : (
-          <span />
+          <Button
+            type="button"
+            variant="outline"
+            onClick={testLeads}
+            disabled={testing}
+          >
+            {testing ? <Loader2 className="size-4 animate-spin" /> : <TrendingUp className="size-4" />}
+            Test &amp; subscribe
+          </Button>
         )}
         <Button onClick={save} disabled={saving}>
           {saving && <Loader2 className="size-4 animate-spin" />}

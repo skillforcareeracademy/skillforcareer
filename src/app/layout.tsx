@@ -8,6 +8,8 @@ import {
   SiteTracking,
   SiteTrackingNoScript,
 } from "@/components/shared/site-tracking";
+import { SiteMetaPixel } from "@/components/shared/site-meta-pixel";
+import { getPublicMetaPixelId } from "@/server/services/ad-config-service";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
 
@@ -97,7 +99,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [branding, tracking] = await Promise.all([getBranding(), getTracking()]);
+  const [branding, tracking, metaPixelId] = await Promise.all([
+    getBranding(),
+    getTracking(),
+    getPublicMetaPixelId(),
+  ]);
 
   return (
     <html
@@ -110,6 +116,7 @@ export default async function RootLayout({
         <SiteTrackingNoScript tracking={tracking} />
         <AppProviders branding={branding}>{children}</AppProviders>
         <SiteTracking tracking={tracking} />
+        <SiteMetaPixel pixelId={metaPixelId} />
       </body>
     </html>
   );

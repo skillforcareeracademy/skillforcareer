@@ -77,6 +77,69 @@ export async function fetchMetaLead(
   }
 }
 
+/**
+ * Check a Page Access Token is alive and say which Page it is for — the common
+ * failure is a short-lived token that quietly expired (Meta's default tokens
+ * last ~1 hour; a page needs a long-lived or system-user token), after which no
+ * lead can ever be read back. Returns a plain message the admin screen can show.
+ */
+export async function checkMetaToken(
+  cfg: MetaConfig,
+): Promise<{ ok: boolean; pageName?: string; error?: string }> {
+  if (!cfg.pageToken) return { ok: false, error: "No Page Access Token saved." };
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${cfg.graphVersion}/me?fields=id,name` +
+        `&access_token=${encodeURIComponent(cfg.pageToken)}`,
+      { cache: "no-store" },
+    );
+    const data = (await res.json()) as {
+      id?: string;
+      name?: string;
+      error?: { message?: string };
+    };
+    if (data.error) return { ok: false, error: data.error.message ?? "Token rejected." };
+    return { ok: true, pageName: data.name };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't reach Meta." };
+  }
+}
+
+/**
+ * Subscribe the Page to this app's `leadgen` webhook — the step that is NOT done
+ * by saving keys in our panel and that people miss: without it Meta never calls
+ * the webhook, so no lead ever arrives. Idempotent on Meta's side.
+ */
+export async function subscribePageToLeadgen(
+  cfg: MetaConfig,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!cfg.pageId || !cfg.pageToken) {
+    return { ok: false, error: "Page ID and Page Access Token are both needed." };
+  }
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${cfg.graphVersion}/${encodeURIComponent(cfg.pageId)}/subscribed_apps`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          subscribed_fields: "leadgen",
+          access_token: cfg.pageToken,
+        }),
+        cache: "no-store",
+      },
+    );
+    const data = (await res.json()) as {
+      success?: boolean;
+      error?: { message?: string };
+    };
+    if (data.error) return { ok: false, error: data.error.message ?? "Subscribe failed." };
+    return { ok: data.success !== false };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't reach Meta." };
+  }
+}
+
 /** Constant-time equality for the Google lead-form shared key. */
 export function googleKeyMatches(key: unknown, configured: string): boolean {
   if (!configured || typeof key !== "string") return false;
