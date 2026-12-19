@@ -10,7 +10,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth/require";
-import { ROLES } from "@/config/roles";
+import { ROLES, PERMISSIONS } from "@/config/roles";
 import { cn } from "@/lib/utils";
 import {
   getAdminStats,
@@ -85,6 +85,9 @@ export default async function AdminHome({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireRole([ROLES.SUPER_ADMIN, ROLES.ADMIN]);
+  // Money figures are gated on their own permission, so a super admin can hide
+  // revenue from an admin while leaving the rest of the dashboard intact.
+  const canSeeRevenue = user.permissions.includes(PERMISSIONS.VIEW_REVENUE);
   const sp = await searchParams;
 
   const scope: DashboardScope = {
@@ -130,7 +133,7 @@ export default async function AdminHome({
       </div>
 
       <Suspense fallback={<StatsSkeleton />}>
-        <StatsCards />
+        <StatsCards canSeeRevenue={canSeeRevenue} />
       </Suspense>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -172,19 +175,21 @@ export default async function AdminHome({
       </Suspense>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Revenue</CardTitle>
-            <CardDescription>Last 14 days</CardDescription>
-          </CardHeader>
-          <CardContent className="pr-4 pl-0">
-            <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-              <RevenueSection />
-            </Suspense>
-          </CardContent>
-        </Card>
+        {canSeeRevenue && (
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Revenue</CardTitle>
+              <CardDescription>Last 14 days</CardDescription>
+            </CardHeader>
+            <CardContent className="pr-4 pl-0">
+              <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+                <RevenueSection />
+              </Suspense>
+            </CardContent>
+          </Card>
+        )}
 
-        <Card>
+        <Card className={canSeeRevenue ? "" : "lg:col-span-3"}>
           <CardHeader>
             <CardTitle>Recent activity</CardTitle>
             <CardDescription>Latest across the platform</CardDescription>
@@ -288,7 +293,7 @@ async function Attempts({ scope }: { scope: DashboardScope }) {
 }
 
 /** The six headline figures, each a link to the list it counts. */
-async function StatsCards() {
+async function StatsCards({ canSeeRevenue }: { canSeeRevenue: boolean }) {
   const stats = await getAdminStats();
   const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
   return (
@@ -297,7 +302,9 @@ async function StatsCards() {
       <StatCard label="Courses" value={stats.courses} icon={BookOpen} tint="from-violet-500 to-purple-600" href="/admin/courses" />
       <StatCard label="Batches" value={stats.batches} icon={Layers} tint="from-sky-500 to-blue-600" href="/admin/batches" />
       <StatCard label="Enrollments" value={stats.enrollments} icon={GraduationCap} tint="from-fuchsia-500 to-pink-600" href="/admin/users?role=STUDENT" />
-      <StatCard label="Revenue" value={inr(stats.revenue)} icon={IndianRupee} tint="from-emerald-500 to-teal-600" href="/admin/payments?status=PAID" />
+      {canSeeRevenue && (
+        <StatCard label="Revenue" value={inr(stats.revenue)} icon={IndianRupee} tint="from-emerald-500 to-teal-600" href="/admin/payments?status=PAID" />
+      )}
       <StatCard label="Live classes" value={stats.liveClasses} icon={Radio} tint="from-amber-500 to-orange-600" href="/admin/live" />
     </div>
   );

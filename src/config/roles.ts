@@ -46,6 +46,13 @@ export const PERMISSIONS = {
   MANAGE_USERS: "users:manage",
   MANAGE_ROLES: "roles:manage",
   VIEW_ANALYTICS: "analytics:view",
+  /**
+   * Seeing the money figures — revenue totals and the revenue chart on the
+   * dashboard and analytics. Split from VIEW_ANALYTICS so a super admin can let
+   * an admin run the panel yet keep the revenue to themselves: "admin panel me
+   * revenue nhi dikhe … super admin revenue ko hide kr sake."
+   */
+  VIEW_REVENUE: "revenue:view",
   MANAGE_PAYMENTS: "payments:manage",
   MANAGE_SETTINGS: "settings:manage",
   MANAGE_HOMEPAGE: "homepage:manage",
@@ -123,6 +130,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   ADMIN: [
     P.MANAGE_USERS,
     P.VIEW_ANALYTICS,
+    P.VIEW_REVENUE,
     P.MANAGE_PAYMENTS,
     P.MANAGE_HOMEPAGE,
     P.VIEW_REPORTS,

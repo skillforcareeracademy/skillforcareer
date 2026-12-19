@@ -208,13 +208,21 @@ export async function verifyMetaLeadSetup(): Promise<MetaLeadSetup> {
     };
   }
   const sub = await subscribePageToLeadgen(cfg);
+  // The commonest subscribe failure (#200 "insufficient administrative
+  // permission") is a token that is missing the pages_manage_metadata scope, or a
+  // user who isn't a full admin on the Page — so say exactly that.
+  const permissionProblem =
+    !sub.ok &&
+    /#?200|administrative permission|manage_metadata/i.test(sub.error ?? "");
   return {
     tokenOk: true,
     pageName: token.pageName,
     subscribed: sub.ok,
     message: sub.ok
       ? `Connected to “${token.pageName}” and subscribed to the lead webhook — new ad leads now arrive on their own.`
-      : `Token is valid (“${token.pageName}”), but subscribing the Page to leads failed: ${sub.error}`,
+      : permissionProblem
+        ? `Token is valid (“${token.pageName}”), but it can't subscribe the Page to leads: ${sub.error} Fix: regenerate the token with the pages_manage_metadata permission added, and make sure the user/system-user is an Admin on the Page. (Or subscribe the Page to “leadgen” once in your Meta app's Webhooks settings.)`
+        : `Token is valid (“${token.pageName}”), but subscribing the Page to leads failed: ${sub.error}`,
   };
 }
 

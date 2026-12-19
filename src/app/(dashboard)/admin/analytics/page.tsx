@@ -54,6 +54,9 @@ export default async function AnalyticsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireRole([ROLES.SUPER_ADMIN, ROLES.ADMIN]);
+  // Revenue figures are gated separately so a super admin can hide the money
+  // from an admin while leaving the rest of the analytics in place.
+  const canSeeRevenue = user.permissions.includes(PERMISSIONS.VIEW_REVENUE);
   const { range, from, to } = await searchParams;
   const today = istToday();
   const { period, error } = resolveAnalyticsWindow({ range, from, to }, today);
@@ -111,7 +114,9 @@ export default async function AnalyticsPage({
 
       {/* Headline KPIs with period-over-period trend */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Revenue" kpi={kpis.revenue} icon={IndianRupee} tint="from-emerald-500 to-teal-600" money />
+        {canSeeRevenue && (
+          <KpiCard label="Revenue" kpi={kpis.revenue} icon={IndianRupee} tint="from-emerald-500 to-teal-600" money />
+        )}
         <KpiCard label="Enrollments" kpi={kpis.enrollments} icon={GraduationCap} tint="from-rose-500 to-pink-600" />
         <KpiCard label="New sign-ups" kpi={kpis.signups} icon={UserPlus} tint="from-violet-500 to-purple-600" />
         <KpiCard label="Completions" kpi={kpis.completions} icon={Award} tint="from-amber-500 to-orange-600" />
@@ -132,10 +137,16 @@ export default async function AnalyticsPage({
 
       {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <ChartCard className="lg:col-span-2" title="Revenue" description={`${every} paid revenue · ${periodLabel}`}>
-          <RevenueTrend data={trend} />
-        </ChartCard>
-        <ChartCard title="Enrollment status" description="All-time distribution">
+        {canSeeRevenue && (
+          <ChartCard className="lg:col-span-2" title="Revenue" description={`${every} paid revenue · ${periodLabel}`}>
+            <RevenueTrend data={trend} />
+          </ChartCard>
+        )}
+        <ChartCard
+          className={canSeeRevenue ? "" : "lg:col-span-2"}
+          title="Enrollment status"
+          description="All-time distribution"
+        >
           <BreakdownDonut data={statusBreakdown} />
         </ChartCard>
 
@@ -150,9 +161,11 @@ export default async function AnalyticsPage({
           <BreakdownDonut data={roleBreakdown} />
         </ChartCard>
 
-        <ChartCard title="Revenue by category" description="Course sales in this period, top categories">
-          <CategoryBar data={categoryRevenue} money />
-        </ChartCard>
+        {canSeeRevenue && (
+          <ChartCard title="Revenue by category" description="Course sales in this period, top categories">
+            <CategoryBar data={categoryRevenue} money />
+          </ChartCard>
+        )}
 
         {/* Top courses */}
         <Card className="lg:col-span-2">
