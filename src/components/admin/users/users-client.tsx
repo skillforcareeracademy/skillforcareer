@@ -20,6 +20,7 @@ import {
   Upload,
   AlertCircle,
   UserPlus,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
@@ -672,6 +673,13 @@ export function UsersClient({
               render={<a href={usersExportHref} />}
             >
               <Download className="size-4" /> Export
+            </Button>
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href="/admin/users/admissions-print" />}
+            >
+              <FileText className="size-4" /> Admissions
             </Button>
             <Button
               variant="outline"
