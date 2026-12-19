@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, FileArchive } from "lucide-react";
 import { requireRole } from "@/lib/auth/require";
 import { ROLES } from "@/config/roles";
 import { listAllAdmissions } from "@/server/services/admission-document-service";
@@ -20,9 +20,16 @@ export default async function AllAdmissionsPrintPage() {
     <div className="space-y-6">
       <PageHeader
         title="All admissions"
-        description="Every student's admission record. Use Download all to save them as a single PDF."
+        description="Every student's admission record. Download all (ZIP) gives each student their own PDF; Download all as PDF below saves them as one file."
         actions={
           <div className="flex flex-wrap gap-2 print:hidden">
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<a href="/api/admin/admissions/zip" />}
+            >
+              <FileArchive className="size-4" /> Download all (ZIP of PDFs)
+            </Button>
             <Button
               variant="outline"
               nativeButton={false}
