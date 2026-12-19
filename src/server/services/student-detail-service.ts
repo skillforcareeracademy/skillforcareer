@@ -23,10 +23,16 @@ import {
 const str = (v: string | undefined): string | null =>
   v === undefined ? null : v.trim() === "" ? null : v.trim();
 
+export type AdmissionStatus = "DRAFT" | "SUBMITTED" | "CONFIRMED" | "REJECTED";
+
 export interface StudentDetailView {
   /** Null until the learner or staff has saved something. */
   detail: StudentDetailRow | null;
   submitted: boolean;
+  /** Where the admission sits in review. */
+  admissionStatus: AdmissionStatus;
+  /** The admin's note when a submission is rejected — shown to the learner. */
+  reviewNote: string | null;
   /** 0–100, over the fields the academy counts. */
   completion: number;
   /** Labels of what is still missing, in form order. */
@@ -137,13 +143,53 @@ export async function getStudentDetail(userId: string): Promise<StudentDetailVie
   const detail = found ? toRow(found) : null;
   const { completion, missing } = completionOf(detail);
   const submitted = Boolean(found?.submittedAt);
+  // A rejected form is unlocked again so the learner can fix and resubmit.
+  const rejected = Boolean(found?.admissionRejectedAt);
+  const admissionStatus: AdmissionStatus = !submitted
+    ? "DRAFT"
+    : found?.admissionConfirmedAt
+      ? "CONFIRMED"
+      : rejected
+        ? "REJECTED"
+        : "SUBMITTED";
   return {
     detail,
     submitted,
+    admissionStatus,
+    reviewNote: found?.admissionReviewNote ?? null,
     completion,
     missing,
-    lockedFields: submitted ? [...LOCKED_AFTER_SUBMIT] : [],
+    lockedFields: submitted && !rejected ? [...LOCKED_AFTER_SUBMIT] : [],
   };
+}
+
+/** An admin confirms a submitted admission — the learner is told, and it's done. */
+export async function confirmAdmission(userId: string): Promise<void> {
+  await prisma.studentDetail.update({
+    where: { userId },
+    data: {
+      admissionConfirmedAt: new Date(),
+      admissionRejectedAt: null,
+      admissionReviewNote: null,
+    },
+  });
+  void notifyAdmissionReviewed(userId, "CONFIRMED");
+}
+
+/**
+ * An admin sends a submission back with a note. The form reopens for the learner
+ * (the status read above unlocks a rejected form), so they can fix and resubmit.
+ */
+export async function rejectAdmission(userId: string, note: string): Promise<void> {
+  await prisma.studentDetail.update({
+    where: { userId },
+    data: {
+      admissionRejectedAt: new Date(),
+      admissionConfirmedAt: null,
+      admissionReviewNote: note.trim() || "Please review and resubmit your admission form.",
+    },
+  });
+  void notifyAdmissionReviewed(userId, "REJECTED", note);
 }
 
 /** The columns a payload turns into, shared by the learner and staff paths. */
@@ -239,6 +285,61 @@ async function notifyDetailsSubmitted(userId: string): Promise<void> {
     });
   } catch (error) {
     logger.warn("Couldn't send the details-submitted email", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * Tell the learner the office has reviewed their admission — confirmed, or sent
+ * back with a note to fix. Best-effort, like the submitted mail above.
+ */
+async function notifyAdmissionReviewed(
+  userId: string,
+  outcome: "CONFIRMED" | "REJECTED",
+  note?: string,
+): Promise<void> {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true, email: true },
+    });
+    const firstName = user?.name?.split(" ")[0] || "there";
+    const APP_URL = env.NEXT_PUBLIC_APP_URL;
+    const confirmed = outcome === "CONFIRMED";
+
+    await notify({
+      userIds: [userId],
+      type: "SYSTEM",
+      title: confirmed ? "Admission confirmed" : "Admission needs a change",
+      message: confirmed
+        ? "Your admission has been confirmed. Welcome aboard!"
+        : `Please review and resubmit your admission form.${note?.trim() ? ` Note: ${note.trim()}` : ""}`,
+      actionUrl: "/student/profile/details",
+    });
+
+    if (!user?.email) return;
+    const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:560px">
+      <p>Hi ${firstName},</p>
+      ${
+        confirmed
+          ? `<p>Your admission to Skill For Career has been <strong>confirmed</strong>. Welcome aboard — your batch and classes will follow.</p>`
+          : `<p>Your admission form needs a small change before we can confirm it.${note?.trim() ? ` <br><strong>Note from the office:</strong> ${note.trim()}` : ""}</p>
+             <p>Please update it at <a href="${APP_URL}/student/profile/details">${APP_URL}/student/profile/details</a> and submit again.</p>`
+      }
+      <p style="color:#666;font-size:13px">You may read our Terms and Privacy policy on the website.</p>
+      <p style="color:#666;font-size:13px">— SkillForCareer</p>
+    </div>`;
+    await sendMail({
+      to: user.email,
+      subject: confirmed ? "Your admission is confirmed" : "Your admission form needs a change",
+      html,
+      text: confirmed
+        ? `Hi ${firstName}, your admission to Skill For Career is confirmed.`
+        : `Hi ${firstName}, your admission form needs a change.${note?.trim() ? ` Note: ${note.trim()}.` : ""} Update it at ${APP_URL}/student/profile/details and submit again.`,
+    });
+  } catch (error) {
+    logger.warn("Couldn't send the admission-reviewed email", {
       error: error instanceof Error ? error.message : String(error),
     });
   }

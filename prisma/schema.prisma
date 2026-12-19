@@ -630,6 +630,14 @@ model StudentDetail {
   /// Which lead this was filled in from, if admissions converted one.
   fromLeadId       String?
 
+  /// Admission review (an admin confirms or rejects a submitted form). Both null
+  /// while a submitted form is still awaiting review; a confirm stamps the first,
+  /// a reject the second (with a note the learner sees so they can fix and resubmit).
+  admissionConfirmedAt   DateTime?
+  admissionConfirmedById String?
+  admissionRejectedAt    DateTime?
+  admissionReviewNote    String?   @db.Text
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

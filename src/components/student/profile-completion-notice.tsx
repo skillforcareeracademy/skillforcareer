@@ -25,10 +25,10 @@ export function ProfileCompletionNotice({ view }: { view: StudentDetailView }) {
         </span>
         <div className="min-w-0 flex-1 space-y-2">
           <div>
-            <p className="font-medium">Finish your student profile</p>
+            <p className="font-medium">Complete your admission form</p>
             <p className="text-muted-foreground text-sm">
               {view.completion === 0
-                ? "The academy needs your address, ID, schooling and CV on file — about five minutes."
+                ? "Fill your admission form to complete your admission process — about five minutes. You may also read the terms and policy on the website."
                 : `Still needed: ${shortlist}${more > 0 ? ` and ${more} more` : ""}.`}
             </p>
           </div>
@@ -40,7 +40,7 @@ export function ProfileCompletionNotice({ view }: { view: StudentDetailView }) {
           </div>
         </div>
         <ButtonLink href="/student/profile/details" className="shrink-0">
-          Complete it
+          Fill the form
         </ButtonLink>
       </CardContent>
     </Card>

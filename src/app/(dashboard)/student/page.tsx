@@ -12,6 +12,7 @@ import { UnlockNotice } from "@/components/student/unlock-notice";
 import { PaymentDueNotice } from "@/components/student/payment-due-notice";
 import { PerformanceBlock } from "@/components/student/performance-block";
 import { ProfileCompletionNotice } from "@/components/student/profile-completion-notice";
+import { AdmissionPopup } from "@/components/student/admission-popup";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -70,7 +71,16 @@ export default async function StudentHome() {
         <StatCard label="Completed" value={String(stats.completed)} icon={CalendarClock} tint="from-sky-500 to-blue-600" href="/student/learning" />
       </div>
 
-      <ProfileCompletionNotice view={detail} />
+      {/* The admission nudge — banner, plus a one-time popup — reaches a learner
+          only once their first payment is in, which is when the admission
+          process actually opens. "Jiski first payment aayi ho … please fill
+          your admission form to complete your admission process." */}
+      {paid && detail.completion < 100 && (
+        <>
+          <ProfileCompletionNotice view={detail} />
+          {!detail.submitted && <AdmissionPopup />}
+        </>
+      )}
 
       <PerformanceBlock card={card} />
 

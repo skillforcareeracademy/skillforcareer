@@ -4,9 +4,11 @@ import { ArrowLeft } from "lucide-react";
 import { requireRole } from "@/lib/auth/require";
 import { ROLES } from "@/config/roles";
 import { getAdmissionDocument } from "@/server/services/admission-document-service";
+import { getStudentDetail } from "@/server/services/student-detail-service";
 import { PageHeader } from "@/components/shared/page-header";
 import { ButtonLink } from "@/components/shared/button-link";
 import { AdmissionDocumentView } from "@/components/admission/admission-document-view";
+import { AdmissionReviewActions } from "@/components/admission/admission-review-actions";
 
 export const metadata: Metadata = { title: "Admission details" };
 export const dynamic = "force-dynamic";
@@ -26,6 +28,7 @@ export default async function AdminAdmissionPage({
   } catch {
     notFound();
   }
+  const review = await getStudentDetail(id);
 
   return (
     <div className="space-y-6">
@@ -38,6 +41,14 @@ export default async function AdminAdmissionPage({
           </ButtonLink>
         }
       />
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
+        <span className="text-sm font-medium">Admission review:</span>
+        <AdmissionReviewActions
+          userId={id}
+          status={review.admissionStatus}
+          reviewNote={review.reviewNote}
+        />
+      </div>
       <AdmissionDocumentView doc={doc} />
     </div>
   );
