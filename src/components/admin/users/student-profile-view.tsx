@@ -24,6 +24,7 @@ import {
   Activity as ActivityIcon,
   ClipboardCheck,
   IdCard,
+  FileText,
   FolderArchive,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -238,6 +239,13 @@ export function StudentProfileView({ profile }: { profile: StudentProfile }) {
               nativeButton={false}
             >
               <IdCard className="size-4" /> Details
+            </Button>
+            <Button
+              variant="outline"
+              render={<Link href={`/admin/users/${profile.id}/admission`} />}
+              nativeButton={false}
+            >
+              <FileText className="size-4" /> Admission
             </Button>
             <Button
               variant="outline"

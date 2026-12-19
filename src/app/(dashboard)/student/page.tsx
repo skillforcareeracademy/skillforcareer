@@ -40,7 +40,14 @@ export default async function StudentHome() {
       <PageHeader
         title={`Hi ${user.name.split(" ")[0]}, ready to learn?`}
         description="Continue where you left off and track your progress."
-        actions={<ButtonLink href="/courses">Browse courses</ButtonLink>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/student/admission" variant="outline">
+              Admission details
+            </ButtonLink>
+            <ButtonLink href="/courses">Browse courses</ButtonLink>
+          </div>
+        }
       />
 
       {/* Money owed — a banner on the dashboard, and a sign-in popup when it is
