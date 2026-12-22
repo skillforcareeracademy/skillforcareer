@@ -31,6 +31,7 @@ export async function AnnouncementBar() {
 
         <Link
           href={promo.href}
+          title={`Explore the offer${promo.code ? ` – use code ${promo.code}` : ""}`}
           className="hidden items-center gap-1 underline underline-offset-2 hover:text-white/90 sm:inline-flex"
         >
           Explore <ArrowRight className="size-3.5" aria-hidden />

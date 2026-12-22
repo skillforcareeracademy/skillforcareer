@@ -122,12 +122,14 @@ export default async function ForBusinessPage() {
               <div className="text-muted-foreground mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm">
                 <a
                   href={`tel:${contact.phone}`}
+                  title={`Call ${contact.phoneDisplay}`}
                   className="hover:text-foreground flex items-center gap-2 transition-colors"
                 >
                   <PhoneCall className="size-4" /> {contact.phoneDisplay}
                 </a>
                 <a
                   href={`mailto:${contact.email}`}
+                  title={`Email ${contact.email}`}
                   className="hover:text-foreground flex items-center gap-2 transition-colors"
                 >
                   <Mail className="size-4" /> {contact.email}
@@ -155,7 +157,7 @@ export default async function ForBusinessPage() {
             {offerings.data.items.map((item) => (
               <Card key={item.title} className="h-full gap-0 p-6">
                 <span className="bg-primary/10 text-primary mb-4 grid size-11 place-items-center rounded-xl">
-                  <IconGlyph name={item.icon} className="size-5" />
+                  <IconGlyph name={item.icon} label={item.title} className="size-5" />
                 </span>
                 <h3 className="font-semibold">{item.title}</h3>
                 <p className="text-muted-foreground mt-1.5 text-sm">{item.body}</p>
@@ -178,6 +180,7 @@ export default async function ForBusinessPage() {
               </div>
               <Link
                 href="/courses"
+                title="Browse the catalogue"
                 className="text-primary inline-flex items-center gap-1 text-sm font-semibold hover:underline"
               >
                 Browse the catalogue <ArrowRight className="size-4" />
@@ -185,7 +188,7 @@ export default async function ForBusinessPage() {
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {categories.map((c) => (
-                <Link key={c.id} href={`/courses?category=${c.slug}`} className="group block h-full">
+                <Link key={c.id} href={`/courses?category=${c.slug}`} title={`${c.name} courses`} className="group block h-full">
                   <Card className="hover:border-primary/50 h-full gap-0 p-5 transition-all group-hover:-translate-y-1 group-hover:shadow-lg">
                     <span className="bg-primary/10 text-primary mb-3 grid size-10 place-items-center rounded-xl">
                       <Briefcase className="size-5" />
@@ -281,6 +284,7 @@ export default async function ForBusinessPage() {
               {cta.data.showPhone && (
                 <ButtonLink
                   href={`tel:${contact.phone}`}
+                  title={`Call ${contact.phoneDisplay}`}
                   size="lg"
                   variant="outline"
                   className="border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white"

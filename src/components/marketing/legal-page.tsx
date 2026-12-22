@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Mail, PhoneCall, ScrollText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { siteConfig } from "@/config/site";
+import { withSeoAttributes } from "@/lib/html-seo";
 
 const { contact } = siteConfig;
 
@@ -90,6 +91,7 @@ function LegalShell({
                   <li key={item.id}>
                     <a
                       href={`#${item.id}`}
+                      title={item.label}
                       className="text-muted-foreground hover:text-primary flex gap-2 rounded-md py-1 transition-colors"
                     >
                       <span className="tabular-nums opacity-60">{i + 1}.</span>
@@ -113,12 +115,14 @@ function LegalShell({
               <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
                 <a
                   href={`mailto:${contact.email}`}
+                  title={`Email ${contact.email}`}
                   className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 transition-colors"
                 >
                   <Mail className="size-4" /> {contact.email}
                 </a>
                 <a
                   href={`tel:${contact.phone}`}
+                  title={`Call ${contact.phoneDisplay}`}
                   className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 transition-colors"
                 >
                   <PhoneCall className="size-4" /> {contact.phoneDisplay}
@@ -195,7 +199,7 @@ export function LegalDocument({
     <LegalShell title={title} intro={intro} updated={updated} rail={rail}>
       <article
         className="prose-blog prose-blog-sm max-w-2xl"
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={{ __html: withSeoAttributes(html, title) }}
       />
     </LegalShell>
   );

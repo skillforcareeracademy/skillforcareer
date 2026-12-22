@@ -42,6 +42,7 @@ import { ProcessSection } from "@/components/marketing/process-section";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { LearnerVideos } from "@/components/marketing/learner-videos";
 import { getHomeSection } from "@/server/services/homepage-service";
+import { withSeoAttributes } from "@/lib/html-seo";
 
 export const dynamic = "force-dynamic";
 
@@ -234,7 +235,7 @@ export default async function CourseDetailPage({
               <div className="mt-6 flex items-center gap-3">
                 <Avatar className="size-9 ring-2 ring-white/30">
                   {teacher.avatarUrl && (
-                    <AvatarImage src={teacher.avatarUrl} alt={teacher.name} />
+                    <AvatarImage src={teacher.avatarUrl} alt={teacher.name} title={teacher.name} />
                   )}
                   <AvatarFallback className="bg-white/20 text-xs text-white">
                     {initials(teacher.name)}
@@ -306,6 +307,7 @@ export default async function CourseDetailPage({
                   <ShieldCheck className="size-3.5" /> Fees are non-refundable ·{" "}
                   <Link
                     href="/terms"
+                    title="Terms & Conditions"
                     className="text-primary font-medium underline-offset-2 hover:underline"
                   >
                     Terms &amp; Conditions
@@ -372,7 +374,7 @@ export default async function CourseDetailPage({
                 </h2>
                 <div
                   className="prose-blog prose-blog-sm max-w-none"
-                  dangerouslySetInnerHTML={{ __html: c.description }}
+                  dangerouslySetInnerHTML={{ __html: withSeoAttributes(c.description, c.title) }}
                 />
               </div>
             )}
@@ -474,7 +476,7 @@ export default async function CourseDetailPage({
                 <Card className="flex-row items-center gap-4 p-5">
                   <Avatar className="size-16">
                     {teacher.avatarUrl && (
-                      <AvatarImage src={teacher.avatarUrl} alt={teacher.name} />
+                      <AvatarImage src={teacher.avatarUrl} alt={teacher.name} title={teacher.name} />
                     )}
                     <AvatarFallback className="bg-gradient-to-br from-rose-500 to-pink-600 text-lg text-white">
                       {initials(teacher.name)}

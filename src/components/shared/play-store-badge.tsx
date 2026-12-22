@@ -19,6 +19,7 @@ export function PlayStoreBadge({
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Get the Android app on Google Play"
+      title="Get the Android app on Google Play"
       className={cn(
         "inline-flex items-center gap-2.5 rounded-xl bg-neutral-900 px-4 py-2 text-white shadow-sm transition hover:bg-neutral-800",
         className,

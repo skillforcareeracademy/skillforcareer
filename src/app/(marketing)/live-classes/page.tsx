@@ -134,7 +134,7 @@ export default async function LiveClassesPage() {
             </div>
             <p className="text-muted-foreground mt-5 text-sm">
               Prefer to call?{" "}
-              <a href={`tel:${contact.phone}`} className="hover:text-foreground font-medium">
+              <a href={`tel:${contact.phone}`} title={`Call ${contact.phoneDisplay}`} className="hover:text-foreground font-medium">
                 {contact.phoneDisplay}
               </a>{" "}
               · {contact.hours}
@@ -156,7 +156,7 @@ export default async function LiveClassesPage() {
             {features.data.items.map((item) => (
               <Card key={item.title} className="h-full gap-0 p-6">
                 <span className="bg-primary/10 text-primary mb-4 grid size-11 place-items-center rounded-xl">
-                  <IconGlyph name={item.icon} className="size-5" />
+                  <IconGlyph name={item.icon} label={item.title} className="size-5" />
                 </span>
                 <h3 className="font-semibold">{item.title}</h3>
                 <p className="text-muted-foreground mt-1.5 text-sm">{item.body}</p>
@@ -190,6 +190,7 @@ export default async function LiveClassesPage() {
           </div>
           <Link
             href="/courses"
+            title="Browse all courses"
             className="text-primary inline-flex items-center gap-1 text-sm font-semibold hover:underline"
           >
             Browse all courses <ArrowRight className="size-4" />
@@ -207,7 +208,7 @@ export default async function LiveClassesPage() {
             {batches.map((b) => {
               const line = scheduleLine(b.schedule);
               return (
-                <Link key={b.id} href={`/courses/${b.courseSlug}`} className="group block h-full">
+                <Link key={b.id} href={`/courses/${b.courseSlug}`} title={b.courseTitle} className="group block h-full">
                   <Card className="h-full gap-0 overflow-hidden p-0 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-xl">
                     <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-rose-500 to-pink-600">
                       {b.courseThumbnailUrl ? (
@@ -217,6 +218,7 @@ export default async function LiveClassesPage() {
                           loading="lazy"
                           decoding="async"
                           alt={b.courseTitle}
+                          title={b.courseTitle}
                           className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                       ) : (
@@ -305,6 +307,7 @@ export default async function LiveClassesPage() {
               </div>
               <Link
                 href="/webinars"
+                title="All webinars"
                 className="text-primary inline-flex items-center gap-1 text-sm font-semibold hover:underline"
               >
                 All webinars <ArrowRight className="size-4" />
@@ -312,7 +315,7 @@ export default async function LiveClassesPage() {
             </div>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {upcomingWebinars.map((w) => (
-                <Link key={w.id} href={`/webinars/${w.slug}`} className="group block h-full">
+                <Link key={w.id} href={`/webinars/${w.slug}`} title={w.title} className="group block h-full">
                   <Card className="h-full gap-0 p-5 transition-all group-hover:-translate-y-1 group-hover:shadow-xl">
                     <span className="bg-primary/10 text-primary mb-4 grid size-11 place-items-center rounded-xl">
                       <Presentation className="size-5" />

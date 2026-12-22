@@ -51,6 +51,7 @@ export function Logo({ href = "/", showText = false, onDark = false, className }
     <img
       {...imageProps(src, 256)}
       alt={siteName}
+      title={siteName}
       // cn() merges through tailwind-merge, so a caller passing `h-14` wins.
       className={cn(
         "h-[42px] w-auto max-w-[220px] object-contain",
@@ -86,7 +87,7 @@ export function Logo({ href = "/", showText = false, onDark = false, className }
   if (!href) return content;
 
   return (
-    <Link href={href} aria-label={siteName} className="inline-flex">
+    <Link href={href} aria-label={siteName} title={`${siteName} – Home`} className="inline-flex">
       {content}
     </Link>
   );

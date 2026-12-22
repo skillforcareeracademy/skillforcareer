@@ -25,7 +25,8 @@ export function CoursePromos({ data }: { data: HomeData<"coursePromos"> }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={item.image}
-                alt={item.title || "Advertisement"}
+                alt={item.title || item.linkLabel || "Advertisement"}
+                title={item.title || item.linkLabel || "Advertisement"}
                 className="h-28 w-full object-cover"
                 loading="lazy"
               />
@@ -62,12 +63,18 @@ export function CoursePromos({ data }: { data: HomeData<"coursePromos"> }) {
             href={item.href}
             target="_blank"
             rel="noopener noreferrer sponsored"
+            title={item.title || item.linkLabel || item.href}
             className="block"
           >
             {inner}
           </a>
         ) : (
-          <Link key={`${item.title}-${i}`} href={item.href} className="block">
+          <Link
+            key={`${item.title}-${i}`}
+            href={item.href}
+            title={item.title || item.linkLabel || item.href}
+            className="block"
+          >
             {inner}
           </Link>
         );

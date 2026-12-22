@@ -8,6 +8,7 @@ import { getHomeSection } from "@/server/services/homepage-service";
 import { getPageSection } from "@/server/services/page-service";
 import { isMobileApp } from "@/lib/app-detect";
 import { cn } from "@/lib/utils";
+import { siteConfig } from "@/config/site";
 
 /**
  * How wide the whole footer grid is: two columns for the brand, two for the
@@ -111,6 +112,7 @@ export async function MarketingFooter() {
                   <li>
                     <a
                       href={`tel:${phone || phoneDisplay}`}
+                      title={`Call ${phoneDisplay}`}
                       className="hover:text-foreground flex items-center gap-2 transition-colors"
                     >
                       <Phone className="size-4 shrink-0" /> {phoneDisplay}
@@ -121,6 +123,7 @@ export async function MarketingFooter() {
                   <li>
                     <a
                       href={`mailto:${email}`}
+                      title={`Email ${email}`}
                       className="hover:text-foreground flex items-center gap-2 whitespace-nowrap transition-colors"
                     >
                       <Mail className="size-4 shrink-0" /> {email}
@@ -146,6 +149,7 @@ export async function MarketingFooter() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={brand.label}
+                      title={`${siteConfig.name} on ${brand.label}`}
                       className="text-muted-foreground hover:text-primary hover:border-primary/40 flex size-9 items-center justify-center rounded-full border transition-colors"
                     >
                       <svg viewBox="0 0 24 24" fill="currentColor" className="size-4">
@@ -180,6 +184,7 @@ export async function MarketingFooter() {
                 <Link
                   key={`${l.label}-${l.href}`}
                   href={l.href}
+                  title={`${l.label} – ${siteConfig.name}`}
                   className="hover:text-foreground transition-colors"
                 >
                   {l.label}

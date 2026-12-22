@@ -67,7 +67,7 @@ export function WebinarRegisterForm({
           <Button
             className="mt-4"
             nativeButton={false}
-            render={<a href={done.joinUrl} target="_blank" rel="noopener" />}
+            render={<a href={done.joinUrl} target="_blank" rel="noopener" title="Join the webinar" />}
           >
             <ExternalLink className="size-4" /> Join link
           </Button>

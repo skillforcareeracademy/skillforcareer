@@ -28,6 +28,7 @@ export async function ProgramsSection({
           {data.linkLabel && data.linkHref && (
             <Link
               href={data.linkHref}
+              title={data.linkLabel}
               className="text-primary inline-flex items-center gap-1 text-sm font-semibold hover:underline"
             >
               {data.linkLabel} <ArrowRight className="size-4" />

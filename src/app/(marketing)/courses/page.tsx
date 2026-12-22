@@ -56,11 +56,11 @@ export default async function CoursesCatalogPage({
       </div>
 
       <div className="mb-10 flex flex-wrap gap-2">
-        <Link href="/courses" className={pill(!category)}>
+        <Link href="/courses" title="All courses" className={pill(!category)}>
           All
         </Link>
         {activeCategories.map((c) => (
-          <Link key={c.id} href={`/courses?category=${c.slug}`} className={pill(category === c.slug)}>
+          <Link key={c.id} href={`/courses?category=${c.slug}`} title={`${c.name} courses`} className={pill(category === c.slug)}>
             {c.name}
           </Link>
         ))}

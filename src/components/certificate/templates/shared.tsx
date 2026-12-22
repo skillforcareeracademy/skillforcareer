@@ -120,7 +120,8 @@ export function Signature({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={signatureUrl}
-          alt=""
+          alt={`Signature of ${name}`}
+          title={`Signature of ${name}`}
           className="mx-auto mb-[0.4cqw] h-[4cqw] w-auto max-w-[16cqw] object-contain object-bottom"
         />
       ) : (
@@ -216,6 +217,7 @@ export function ClassicCertificate({
           <img
             src={chrome.logoUrl}
             alt={chrome.siteName}
+            title={chrome.siteName}
             className="h-[6cqw] w-auto max-w-[22cqw] object-contain object-left"
           />
           <VerifyQr svg={chrome.qrSvg} />

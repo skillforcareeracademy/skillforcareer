@@ -65,7 +65,7 @@ export function HeaderNav({
 
         if (entries.length === 0) {
           return (
-            <Link key={key} href={item.href} className={linkClass}>
+            <Link key={key} href={item.href} title={item.label} className={linkClass}>
               {item.label}
             </Link>
           );
@@ -87,7 +87,7 @@ export function HeaderNav({
               // acting as a button isn't one.
               nativeButton={false}
               // `render` rather than `asChild` — this is Base UI, not Radix.
-              render={<Link href={item.href} className={linkClass} />}
+              render={<Link href={item.href} title={item.label} className={linkClass} />}
             >
               {item.label}
               <ChevronDown
@@ -108,6 +108,7 @@ export function HeaderNav({
                   <li key={entry.href}>
                     <Link
                       href={entry.href}
+                      title={entry.title}
                       className="hover:bg-muted focus-visible:bg-muted group flex items-center justify-between gap-4 rounded-md px-2.5 py-2 text-sm outline-none"
                     >
                       <span className="min-w-0">
@@ -131,6 +132,11 @@ export function HeaderNav({
 
               <Link
                 href={item.href}
+                title={
+                  item.menu === "categories"
+                    ? "Browse all categories"
+                    : "See all courses"
+                }
                 className={cn(
                   "text-primary mt-1 flex items-center gap-1 rounded-md border-t px-2.5 pt-2.5 pb-1.5 text-sm font-semibold",
                   "hover:underline",

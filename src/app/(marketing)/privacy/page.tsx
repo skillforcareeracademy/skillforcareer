@@ -35,8 +35,8 @@ export const SECTIONS: LegalSection[] = [
         </p>
         <p>
           For anything in this policy you can reach us at{" "}
-          <a href={`mailto:${contact.email}`}>{contact.email}</a> or{" "}
-          <a href={`tel:${contact.phone}`}>{contact.phoneDisplay}</a>.
+          <a href={`mailto:${contact.email}`} title={`Email ${contact.email}`}>{contact.email}</a> or{" "}
+          <a href={`tel:${contact.phone}`} title={`Call ${contact.phoneDisplay}`}>{contact.phoneDisplay}</a>.
         </p>
       </>
     ),
@@ -167,7 +167,7 @@ export const SECTIONS: LegalSection[] = [
         </p>
         <p>
           You can withdraw consent at any time by writing to{" "}
-          <a href={`mailto:${contact.email}`}>{contact.email}</a>. Withdrawing consent does
+          <a href={`mailto:${contact.email}`} title={`Email ${contact.email}`}>{contact.email}</a>. Withdrawing consent does
           not affect processing already carried out, and may mean we can no longer provide
           parts of the service.
         </p>
@@ -230,7 +230,7 @@ export const SECTIONS: LegalSection[] = [
       <p>
         We use a small number of cookies, almost all of them strictly necessary to sign you
         in and keep you signed in. The full list is in our{" "}
-        <a href="/cookies">cookie policy</a>.
+        <a href="/cookies" title="Cookie policy">cookie policy</a>.
       </p>
     ),
   },
@@ -287,7 +287,7 @@ export const SECTIONS: LegalSection[] = [
           <li>withdraw a consent you previously gave.</li>
         </ul>
         <p>
-          Write to <a href={`mailto:${contact.email}`}>{contact.email}</a> with your request
+          Write to <a href={`mailto:${contact.email}`} title={`Email ${contact.email}`}>{contact.email}</a> with your request
           and we will respond within a reasonable period. If you are not satisfied with how
           we handled it, you may escalate the matter to the relevant data protection
           authority.
@@ -303,7 +303,7 @@ export const SECTIONS: LegalSection[] = [
         <p>
           You can ask us to delete your account and the personal data tied to it at any
           time, whether you signed up on the website or in the app. To request deletion,
-          email <a href={`mailto:${contact.email}`}>{contact.email}</a> from the address on
+          email <a href={`mailto:${contact.email}`} title={`Email ${contact.email}`}>{contact.email}</a> from the address on
           your account, with the subject &ldquo;Delete my account&rdquo;.
         </p>
         <p>

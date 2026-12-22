@@ -76,6 +76,7 @@ export function MobileNav({
               const anchor = (
                 <Link
                   href={link.href}
+                  title={link.label}
                   onClick={close}
                   className={cn(
                     "hover:bg-muted flex-1 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
@@ -119,6 +120,7 @@ export function MobileNav({
                         <li key={entry.href}>
                           <Link
                             href={entry.href}
+                            title={entry.title}
                             onClick={close}
                             className="text-foreground/75 hover:bg-muted hover:text-foreground block truncate rounded-md px-3 py-2 text-sm transition-colors"
                           >

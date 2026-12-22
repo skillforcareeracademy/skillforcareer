@@ -234,6 +234,7 @@ export default async function CareersPage() {
 
                 <Link
                   href={applyHref(title)}
+                  title={`Apply for ${title}`}
                   className="text-primary mt-5 inline-flex items-center gap-1 text-sm font-semibold hover:underline"
                 >
                   Apply for this team <ArrowRight className="size-4" />
@@ -307,6 +308,7 @@ export default async function CareersPage() {
 
                 <Link
                   href={`${APPLY_HREF}?post=${encodeURIComponent(role.id)}`}
+                  title={`Apply for ${role.title}`}
                   className="text-primary mt-auto inline-flex items-center gap-1 pt-5 text-sm font-semibold hover:underline"
                 >
                   Apply for this role <ArrowRight className="size-4" />

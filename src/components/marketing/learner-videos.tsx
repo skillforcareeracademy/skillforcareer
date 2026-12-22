@@ -104,7 +104,8 @@ export function LearnerVideos({ data }: { data: HomeData<"learnerVideos"> }) {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   {...imageProps(r.poster, 320)}
-                  alt={r.name}
+                  alt={`${r.name} – learner video`}
+                  title={`${r.name} – learner video`}
                   loading="lazy"
                   className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />

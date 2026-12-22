@@ -43,7 +43,7 @@ export function PublicCourseCard({ course }: { course: CatalogCourse }) {
 
   return (
     <Card className="group flex h-full flex-col gap-0 overflow-hidden p-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
-      <Link href={href} className="block">
+      <Link href={href} title={course.title} className="block">
         <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-rose-500 to-pink-600">
           {course.thumbnailUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -52,6 +52,7 @@ export function PublicCourseCard({ course }: { course: CatalogCourse }) {
               loading="lazy"
               decoding="async"
               alt={course.title}
+              title={course.title}
               className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
@@ -68,7 +69,7 @@ export function PublicCourseCard({ course }: { course: CatalogCourse }) {
       {/* Each block below is a fixed height, so the rating rows and footers line
           up across a row of cards however long a title or subtitle happens to be. */}
       <div className="flex flex-1 flex-col p-5">
-        <Link href={href} className="hover:text-primary transition-colors">
+        <Link href={href} title={course.title} className="hover:text-primary transition-colors">
           <h3 className="line-clamp-2 min-h-[2.75rem] leading-snug font-semibold">
             {course.title}
           </h3>
@@ -118,7 +119,12 @@ export function PublicCourseCard({ course }: { course: CatalogCourse }) {
               homepage programme cards offer. */}
           <div className="mt-3 flex items-center gap-2">
             <ProgramEnquiryDialog courseTitle={course.title} />
-            <ButtonLink href={href} size="sm" className="flex-1">
+            <ButtonLink
+              href={href}
+              size="sm"
+              title={`View program: ${course.title}`}
+              className="flex-1"
+            >
               View program
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </ButtonLink>

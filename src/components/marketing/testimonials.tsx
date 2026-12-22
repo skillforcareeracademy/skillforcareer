@@ -31,6 +31,7 @@ function ReviewCard({ review }: { review: Review }) {
           <img
             {...imageProps(review.avatar, 44)}
             alt={review.name}
+            title={review.name}
             loading="eager"
             className="ring-background size-11 shrink-0 rounded-full object-cover object-top ring-2"
           />

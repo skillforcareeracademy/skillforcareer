@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { siteConfig } from "@/config/site";
 import {
   Accordion,
   AccordionContent,
@@ -21,6 +22,7 @@ function ColumnLinks({ column }: { column: FooterColumn }) {
         <li key={link.label}>
           <Link
             href={link.href}
+            title={`${link.label} – ${siteConfig.name}`}
             className="text-muted-foreground hover:text-foreground text-sm transition-colors"
           >
             {link.label}

@@ -124,7 +124,7 @@ export default async function ReferPage() {
       <p className="text-muted-foreground mx-auto mt-10 max-w-2xl text-center text-xs">
         The reward is paid once per friend, when their payment is recorded — online or by the
         academy. Withdrawals are paid to the account you give us.{" "}
-        <Link href="/terms" className="hover:underline">
+        <Link href="/terms" title="Terms & Conditions" className="hover:underline">
           Terms apply
         </Link>
         .

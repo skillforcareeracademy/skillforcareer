@@ -46,6 +46,7 @@ export function CoursePreview({
             loading="lazy"
             decoding="async"
             alt={title}
+            title={title}
             className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (

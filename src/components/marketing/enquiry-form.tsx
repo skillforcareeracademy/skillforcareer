@@ -111,12 +111,14 @@ export function EnquiryForm({ data }: { data: HomeData<"enquiry"> }) {
               <div className="text-muted-foreground mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
                 <a
                   href={`tel:${phone.replace(/[^+\d]/g, "")}`}
+                  title={`Call ${phone}`}
                   className="hover:text-foreground flex items-center gap-2 transition-colors"
                 >
                   <PhoneCall className="size-4" /> {phone}
                 </a>
                 <a
                   href={`mailto:${email}`}
+                  title={`Email ${email}`}
                   className="hover:text-foreground flex items-center gap-2 transition-colors"
                 >
                   <Mail className="size-4" /> {email}

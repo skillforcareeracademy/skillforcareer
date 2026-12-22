@@ -312,7 +312,7 @@ function Scorecard({
             <Button
               variant="outline"
               nativeButton={false}
-              render={<Link href="/quizzes" />}
+              render={<Link href="/quizzes" title="Take another free quiz" />}
             >
               Take another <ArrowRight className="size-4" />
             </Button>
@@ -326,7 +326,7 @@ function Scorecard({
                 keeps your scores.
               </p>
             </div>
-            <Button nativeButton={false} render={<Link href="/register" />}>
+            <Button nativeButton={false} render={<Link href="/register" title="Create a free account" />}>
               Create a free account <ArrowRight className="size-4" />
             </Button>
           </div>
@@ -340,7 +340,7 @@ function Scorecard({
                 The full question bank and mock exams come with the course.
               </p>
             </div>
-            <Button nativeButton={false} render={<Link href="/courses" />}>
+            <Button nativeButton={false} render={<Link href="/courses" title="Browse courses" />}>
               Browse courses <ArrowRight className="size-4" />
             </Button>
           </div>

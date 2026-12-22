@@ -25,9 +25,12 @@ export function isImageIcon(value: string | undefined | null): boolean {
  */
 export function IconGlyph({
   name,
+  label,
   className,
 }: {
   name: string | undefined;
+  /** What the picture stands for — its alt text and tooltip when it's an image. */
+  label?: string;
   className?: string;
 }) {
   if (isImageIcon(name)) {
@@ -38,7 +41,8 @@ export function IconGlyph({
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={name}
-        alt=""
+        alt={label?.trim() || "Icon"}
+        title={label?.trim() || "Icon"}
         aria-hidden
         className={cn("object-contain", className)}
       />

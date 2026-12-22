@@ -78,6 +78,7 @@ export async function MarketingHeader() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Install the Android app"
+                  title="Install the Android app"
                 />
               }
               className="gap-1.5"

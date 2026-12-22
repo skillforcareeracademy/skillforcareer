@@ -64,7 +64,7 @@ export function CourseReviews({
             <div className="flex items-center gap-3">
               <Avatar className="size-9">
                 {r.avatarUrl && (
-                  <AvatarImage src={r.avatarUrl} alt={r.author} />
+                  <AvatarImage src={r.avatarUrl} alt={r.author} title={r.author} />
                 )}
                 <AvatarFallback className="text-xs">
                   {initials(r.author)}

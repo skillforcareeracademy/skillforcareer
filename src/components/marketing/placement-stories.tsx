@@ -117,6 +117,7 @@ export function PlacementStories({
               <img
                 {...imageProps(story.photo, 320)}
                 alt={story.name}
+                title={story.name}
                 loading="lazy"
                 className="size-full object-cover object-top"
               />

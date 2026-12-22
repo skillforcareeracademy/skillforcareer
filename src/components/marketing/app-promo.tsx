@@ -18,6 +18,7 @@ function StoreButton({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
+      title={`${lead} ${name}`}
       className="inline-flex items-center gap-3 rounded-xl bg-neutral-900 px-5 py-2.5 text-white shadow-sm transition hover:bg-neutral-800"
     >
       <Icon
@@ -104,7 +105,8 @@ export function AppPromo({ data }: { data: HomeData<"appPromo"> }) {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={url}
-                      alt=""
+                      alt={`Skill For Career learner ${i + 1}`}
+                      title={`Skill For Career learner ${i + 1}`}
                       className="absolute inset-0 size-full rounded-lg object-cover object-top shadow-sm ring-1 ring-black/5 transition duration-200 ease-out hover:z-20 hover:scale-[1.6] hover:shadow-xl hover:ring-2 hover:ring-white dark:hover:ring-neutral-800"
                     />
                   </div>
@@ -115,7 +117,8 @@ export function AppPromo({ data }: { data: HomeData<"appPromo"> }) {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/images/brand/favicon.png"
-                  alt=""
+                  alt="Skill For Career app icon"
+                  title="Skill For Career learning app"
                   className="size-9 rounded-lg"
                 />
                 <div className="leading-tight">

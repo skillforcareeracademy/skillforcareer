@@ -178,8 +178,8 @@ export const SECTIONS: LegalSection[] = [
       <p>
         If we add a cookie, this table changes with it and the date at the top of the page is
         updated. For how we handle personal data more broadly, see our{" "}
-        <a href="/privacy">privacy policy</a>, or write to{" "}
-        <a href={`mailto:${contact.email}`}>{contact.email}</a>.
+        <a href="/privacy" title="Privacy policy">privacy policy</a>, or write to{" "}
+        <a href={`mailto:${contact.email}`} title={`Email ${contact.email}`}>{contact.email}</a>.
       </p>
     ),
   },

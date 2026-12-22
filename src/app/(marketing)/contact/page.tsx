@@ -63,7 +63,7 @@ export default async function ContactPage() {
                 const body = (
                   <>
                     <span className="bg-primary/10 text-primary mb-4 grid size-11 place-items-center rounded-xl">
-                      <IconGlyph name={channel.icon} className="size-5" />
+                      <IconGlyph name={channel.icon} label={channel.label} className="size-5" />
                     </span>
                     <h2 className="text-sm font-semibold">{channel.label}</h2>
                     <p className="mt-1 text-sm break-words">{channel.value}</p>
@@ -82,6 +82,7 @@ export default async function ContactPage() {
                   <a
                     key={`${channel.label}-${i}`}
                     href={href}
+                    title={`${channel.label}: ${channel.value}`}
                     {...(external
                       ? { target: "_blank", rel: "noreferrer noopener" }
                       : {})}
@@ -135,6 +136,7 @@ export default async function ContactPage() {
                 <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-4 text-sm">
                   <a
                     href={mapsHref(office)}
+                    title={`Get directions to ${office.label || "our centre"}`}
                     target="_blank"
                     rel="noreferrer noopener"
                     className="text-primary inline-flex items-center gap-1 font-semibold hover:underline"
@@ -143,6 +145,7 @@ export default async function ContactPage() {
                   </a>
                   <a
                     href={`tel:${siteConfig.contact.phone}`}
+                    title={`Call ${siteConfig.contact.phoneDisplay}`}
                     className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 transition-colors"
                   >
                     <PhoneCall className="size-3.5" /> Call first

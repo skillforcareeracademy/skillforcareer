@@ -24,7 +24,8 @@ export function SiteMetaPixel({ pixelId }: { pixelId: string }) {
           height="1"
           width="1"
           style={{ display: "none" }}
-          alt=""
+          alt="Meta Pixel"
+          title="Meta Pixel"
           src={`https://www.facebook.com/tr?id=${pixelId}&ev=PageView&noscript=1`}
         />
       </noscript>

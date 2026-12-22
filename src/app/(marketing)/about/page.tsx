@@ -131,6 +131,7 @@ export default async function AboutPage() {
                   <Image
                     src={mission.data.imageUrl}
                     alt={mission.data.imageAlt || "Skill For Career Academy"}
+                    title={mission.data.imageAlt || "Skill For Career Academy"}
                     fill
                     sizes="(min-width: 1024px) 40vw, 100vw"
                     className="object-cover"
@@ -185,6 +186,7 @@ export default async function AboutPage() {
                       <Image
                         src={person.photoUrl}
                         alt={person.name}
+                        title={person.name}
                         fill
                         sizes="(min-width: 1024px) 30vw, 100vw"
                         className="object-cover"
@@ -208,6 +210,7 @@ export default async function AboutPage() {
                     {person.linkedin && (
                       <a
                         href={person.linkedin}
+                        title={`${person.name} on LinkedIn`}
                         target="_blank"
                         rel="noreferrer noopener"
                         className="text-muted-foreground hover:text-primary mt-4 inline-flex items-center gap-1.5 text-sm font-medium transition-colors"
@@ -242,7 +245,7 @@ export default async function AboutPage() {
               {values.data.items.map((item) => (
                 <Card key={item.title} className="h-full gap-0 p-6">
                   <span className="bg-primary/10 text-primary mb-4 grid size-11 place-items-center rounded-xl">
-                    <IconGlyph name={item.icon} className="size-5" />
+                    <IconGlyph name={item.icon} label={item.title} className="size-5" />
                   </span>
                   <h3 className="font-semibold">{item.title}</h3>
                   <p className="text-muted-foreground mt-1.5 text-sm">{item.body}</p>
@@ -283,6 +286,7 @@ export default async function AboutPage() {
                 </p>
                 <a
                   href={mapsHref(office)}
+                  title={`Open ${office.label || "our centre"} in Google Maps`}
                   target="_blank"
                   rel="noreferrer noopener"
                   className="text-primary mt-4 inline-flex items-center gap-1 text-sm font-semibold hover:underline"

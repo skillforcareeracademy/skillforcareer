@@ -90,7 +90,7 @@ export default async function WebinarDetailPage({
           {w.coverImageUrl && (
             <div className="mt-6 overflow-hidden rounded-2xl border">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img {...imageProps(w.coverImageUrl, 828)} alt={w.title} className="aspect-video w-full object-cover" />
+              <img {...imageProps(w.coverImageUrl, 828)} alt={w.title} title={w.title} className="aspect-video w-full object-cover" />
             </div>
           )}
 
@@ -142,7 +142,7 @@ export default async function WebinarDetailPage({
                 <p className="text-muted-foreground text-sm">
                   Registration is closed. See what&apos;s coming up next and save your seat.
                 </p>
-                <Link href="/webinars" className="text-primary text-sm font-medium hover:underline">
+                <Link href="/webinars" title="Upcoming webinars" className="text-primary text-sm font-medium hover:underline">
                   Upcoming webinars →
                 </Link>
               </div>

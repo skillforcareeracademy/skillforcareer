@@ -29,6 +29,7 @@ function StudentCard({ student }: { student: PlacedStudent }) {
       <img
         {...imageProps(student.photo, 150)}
         alt={`${student.name}, ${student.course} learner`}
+        title={`${student.name}, ${student.course} learner`}
         width={150}
         height={139}
         loading="eager"

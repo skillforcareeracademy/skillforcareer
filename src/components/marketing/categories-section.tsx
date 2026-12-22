@@ -36,6 +36,7 @@ export async function CategoriesSection({
         {data.linkLabel && data.linkHref && (
           <Link
             href={data.linkHref}
+            title={data.linkLabel}
             className="text-primary inline-flex items-center gap-1 text-sm font-semibold hover:underline"
           >
             {data.linkLabel} <ArrowRight className="size-4" />
@@ -53,7 +54,11 @@ export async function CategoriesSection({
           const glyph =
             cat.icon?.trim() || FALLBACK_ICON_NAME[cat.slug] || "BookOpen";
           return (
-            <Link key={cat.slug} href={`/courses?category=${cat.slug}`}>
+            <Link
+              key={cat.slug}
+              href={`/courses?category=${cat.slug}`}
+              title={`${cat.name} courses`}
+            >
               <Card className="group hover:border-primary/40 h-full flex-row items-center gap-4 p-4 transition-all hover:shadow-md">
                 <span
                   className={cn(
@@ -61,7 +66,7 @@ export async function CategoriesSection({
                     gradient,
                   )}
                 >
-                  <IconGlyph name={glyph} className="size-6" />
+                  <IconGlyph name={glyph} label={cat.name} className="size-6" />
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">

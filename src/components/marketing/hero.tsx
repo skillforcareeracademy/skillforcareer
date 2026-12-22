@@ -6,6 +6,7 @@ import { cached } from "@/server/services/memo";
 import type { HomeData } from "@/lib/validations/homepage";
 import { cn } from "@/lib/utils";
 import { imageProps } from "@/lib/image-sizes";
+import { siteConfig } from "@/config/site";
 
 /** "Complete Data Science Bootcamp: Python" → "Complete Data Science Bootcamp" */
 function chipLabel(title: string): string {
@@ -43,7 +44,8 @@ export async function Hero({ data }: { data: HomeData<"hero"> }) {
                     <img
                       key={`${avatar.url}-${i}`}
                       {...imageProps(avatar.url, 24)}
-                      alt=""
+                      alt={`${siteConfig.name} learner ${i + 1}`}
+                      title={`${siteConfig.name} learner ${i + 1}`}
                       width={24}
                       height={24}
                       className="ring-background size-6 rounded-full object-cover ring-2"

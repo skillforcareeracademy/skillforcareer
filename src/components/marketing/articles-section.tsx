@@ -37,6 +37,7 @@ export async function ArticlesSection({
           {data.linkLabel && data.linkHref && (
             <Link
               href={data.linkHref}
+              title={data.linkLabel}
               className="text-primary inline-flex items-center gap-1 text-sm font-semibold hover:underline"
             >
               {data.linkLabel} <ArrowRight className="size-4" />
@@ -49,6 +50,7 @@ export async function ArticlesSection({
             <Link
               key={post.id}
               href={`/blog/${post.slug}`}
+              title={post.title}
               className="group block h-full"
             >
               <Card className="h-full gap-0 overflow-hidden p-0 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-xl">
@@ -56,7 +58,8 @@ export async function ArticlesSection({
                   {post.coverUrl ? (
                     <Image
                       src={post.coverUrl}
-                      alt=""
+                      alt={post.title}
+                      title={post.title}
                       fill
                       sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw"
                       className="object-cover transition-transform duration-300 group-hover:scale-105"

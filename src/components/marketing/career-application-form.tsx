@@ -342,7 +342,7 @@ export function CareerApplicationForm({
           className="mt-6"
           variant="outline"
           nativeButton={false}
-          render={<Link href="/careers" />}
+          render={<Link href="/careers" title="Back to careers" />}
         >
           <ArrowLeft className="size-4" /> Back to careers
         </Button>
@@ -371,14 +371,14 @@ export function CareerApplicationForm({
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Button
             nativeButton={false}
-            render={<Link href={`${ROUTES.register}?next=${next}`} />}
+            render={<Link href={`${ROUTES.register}?next=${next}`} title="Create an account" />}
           >
             Create an account
           </Button>
           <Button
             variant="outline"
             nativeButton={false}
-            render={<Link href={`${ROUTES.login}?next=${next}`} />}
+            render={<Link href={`${ROUTES.login}?next=${next}`} title="Sign in to apply" />}
           >
             I already have one
           </Button>
@@ -734,7 +734,7 @@ export function CareerApplicationForm({
             I agree that Skill For Career may keep my details and CV, and share
             them with its placement and hiring partners for job opportunities.
             See our{" "}
-            <Link href="/privacy" className="text-primary hover:underline">
+            <Link href="/privacy" title="Privacy policy" className="text-primary hover:underline">
               privacy policy
             </Link>
             .

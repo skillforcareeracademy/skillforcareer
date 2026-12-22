@@ -63,7 +63,7 @@ export default async function BlogIndexPage({
 
           {tags.length > 0 && (
             <div className="mt-10 flex flex-wrap justify-center gap-2">
-              <Link href="/blog">
+              <Link href="/blog" title="All articles">
                 <Badge
                   variant={tag ? "outline" : "default"}
                   className={cn("cursor-pointer px-3 py-1", !tag && "pointer-events-none")}
@@ -72,7 +72,7 @@ export default async function BlogIndexPage({
                 </Badge>
               </Link>
               {tags.map((t) => (
-                <Link key={t} href={`/blog?tag=${encodeURIComponent(t)}`}>
+                <Link key={t} href={`/blog?tag=${encodeURIComponent(t)}`} title={`Articles tagged ${t}`}>
                   <Badge
                     variant={tag === t ? "default" : "outline"}
                     className="cursor-pointer px-3 py-1"
@@ -96,13 +96,14 @@ export default async function BlogIndexPage({
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {posts.map((post) => (
-              <Link key={post.id} href={`/blog/${post.slug}`} className="group block h-full">
+              <Link key={post.id} href={`/blog/${post.slug}`} title={post.title} className="group block h-full">
                 <Card className="h-full gap-0 overflow-hidden p-0 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-xl">
                   <div className="bg-muted relative aspect-video overflow-hidden">
                     {post.coverUrl ? (
                       <Image
                         src={post.coverUrl}
-                        alt=""
+                        alt={post.title}
+                        title={post.title}
                         fill
                         sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw"
                         className="object-cover transition-transform duration-300 group-hover:scale-105"
@@ -151,6 +152,7 @@ export default async function BlogIndexPage({
             {page > 1 && (
               <Link
                 href={href(page - 1)}
+                title="Newer articles"
                 className="text-primary text-sm font-semibold hover:underline"
               >
                 ← Newer
@@ -162,6 +164,7 @@ export default async function BlogIndexPage({
             {page < totalPages && (
               <Link
                 href={href(page + 1)}
+                title="Older articles"
                 className="text-primary inline-flex items-center gap-1 text-sm font-semibold hover:underline"
               >
                 Older <ArrowRight className="size-4" />

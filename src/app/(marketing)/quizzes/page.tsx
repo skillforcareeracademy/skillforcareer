@@ -78,7 +78,7 @@ export default async function PublicQuizzesPage() {
           <>
             <Lock className="text-muted-foreground size-4" />
             <span className="font-medium">You&rsquo;ve used all three.</span>
-            <Link href="/courses" className="text-primary underline underline-offset-2">
+            <Link href="/courses" title="Browse courses" className="text-primary underline underline-offset-2">
               Browse courses
             </Link>
           </>
@@ -86,7 +86,7 @@ export default async function PublicQuizzesPage() {
           <>
             <Lock className="text-muted-foreground size-4" />
             <span className="font-medium">That was your free one.</span>
-            <Link href="/register" className="text-primary underline underline-offset-2">
+            <Link href="/register" title="Create a free account" className="text-primary underline underline-offset-2">
               Create a free account
             </Link>
             <span className="text-muted-foreground">
@@ -111,6 +111,7 @@ export default async function PublicQuizzesPage() {
               <Link
                 key={q.id}
                 href={`/quizzes/${q.id}`}
+                title={q.title}
                 className="group bg-card ring-foreground/10 hover:ring-primary/40 flex flex-col rounded-xl p-5 ring-1 transition-all hover:shadow-md"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -160,7 +161,7 @@ export default async function PublicQuizzesPage() {
               quizzes and keeps your scores.
             </p>
           </div>
-          <Button nativeButton={false} render={<Link href="/register" />}>
+          <Button nativeButton={false} render={<Link href="/register" title="Create a free account" />}>
             Create a free account <ArrowRight className="size-4" />
           </Button>
         </div>

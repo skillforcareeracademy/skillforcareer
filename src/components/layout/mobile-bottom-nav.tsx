@@ -83,6 +83,7 @@ export function MobileBottomNav({
                     href={item.href}
                     target="_blank"
                     rel="noopener noreferrer"
+                    title={`Chat with us on ${item.label}`}
                     className="text-muted-foreground hover:text-foreground flex min-h-14 flex-col items-center justify-center gap-1 py-2"
                   >
                     {content}
@@ -91,6 +92,7 @@ export function MobileBottomNav({
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
+                    title={item.label}
                     className={cn(
                       "flex min-h-14 flex-col items-center justify-center gap-1 py-2",
                       active ? "text-primary" : "text-muted-foreground hover:text-foreground",

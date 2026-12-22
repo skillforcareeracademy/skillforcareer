@@ -215,6 +215,7 @@ export function CourseSearch({
                   role="option"
                   aria-selected={i === active}
                   href={`/courses/${course.slug}`}
+                  title={course.title}
                   onClick={() => setOpen(false)}
                   onMouseEnter={() => setActive(i)}
                   className={cn(
@@ -227,7 +228,8 @@ export function CourseSearch({
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         {...imageProps(course.thumbnailUrl, 44)}
-                        alt=""
+                        alt={course.title}
+                        title={course.title}
                         className="size-full object-cover"
                       />
                     ) : (
@@ -258,6 +260,7 @@ export function CourseSearch({
 
           <Link
             href={`/courses?search=${encodeURIComponent(term)}`}
+            title={`See all results for “${term}”`}
             onClick={() => setOpen(false)}
             className="text-primary hover:bg-muted block border-t px-4 py-2.5 text-center text-sm font-medium"
           >

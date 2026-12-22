@@ -75,6 +75,7 @@ export default async function PublicQuizPage({
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <Link
         href="/quizzes"
+        title="All practice quizzes"
         className="text-muted-foreground hover:text-foreground mb-6 inline-flex items-center gap-1.5 text-sm"
       >
         <ArrowLeft className="size-4" /> All practice quizzes
@@ -118,19 +119,19 @@ function Wall({
       <div className="mt-7 flex flex-wrap justify-center gap-3">
         {register ? (
           <>
-            <Button nativeButton={false} render={<Link href="/register" />}>
+            <Button nativeButton={false} render={<Link href="/register" title="Create a free account" />}>
               Create a free account <ArrowRight className="size-4" />
             </Button>
             <Button
               variant="outline"
               nativeButton={false}
-              render={<Link href="/login" />}
+              render={<Link href="/login" title="Sign in" />}
             >
               I already have one
             </Button>
           </>
         ) : (
-          <Button nativeButton={false} render={<Link href="/courses" />}>
+          <Button nativeButton={false} render={<Link href="/courses" title="Browse courses" />}>
             Browse courses <ArrowRight className="size-4" />
           </Button>
         )}
@@ -146,6 +147,7 @@ function Wall({
               <li key={c.id}>
                 <Link
                   href={`/courses/${c.slug}`}
+                  title={c.title}
                   className="bg-card ring-foreground/10 hover:ring-primary/40 flex items-center justify-between gap-3 rounded-xl px-4 py-3 ring-1 transition-all"
                 >
                   <span className="truncate text-sm font-medium">{c.title}</span>

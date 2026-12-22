@@ -69,6 +69,7 @@ export default async function CareersApplyPage({
       <div className="container-page py-10 sm:py-14">
         <Link
           href="/careers"
+          title="Back to careers"
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
         >
           <ArrowLeft className="size-4" /> Careers
@@ -148,6 +149,7 @@ export default async function CareersApplyPage({
               <p className="text-muted-foreground mt-1 text-sm">{contact.hours}</p>
               <a
                 href={`tel:${contact.phone}`}
+                title={`Call ${contact.phoneDisplay}`}
                 className="text-primary mt-3 inline-flex items-center gap-2 text-sm font-semibold hover:underline"
               >
                 <PhoneCall className="size-4" /> {contact.phoneDisplay}

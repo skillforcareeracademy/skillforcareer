@@ -66,6 +66,7 @@ export function CourseCard({ program }: { program: TrendingProgram }) {
             loading="lazy"
             decoding="async"
             alt={program.title}
+            title={program.title}
             className="size-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
@@ -90,7 +91,7 @@ export function CourseCard({ program }: { program: TrendingProgram }) {
             gradient,
           )}
         >
-          <IconGlyph name={glyph} className="size-4.5" />
+          <IconGlyph name={glyph} label={program.categoryName} className="size-4.5" />
         </span>
       </div>
 
@@ -176,7 +177,12 @@ export function CourseCard({ program }: { program: TrendingProgram }) {
               being pushed through sign-up first. */}
           <div className="mt-3 flex items-center gap-2">
             <ProgramEnquiryDialog courseTitle={program.title} />
-            <ButtonLink href={href} size="sm" className="flex-1">
+            <ButtonLink
+              href={href}
+              size="sm"
+              title={`View program: ${program.title}`}
+              className="flex-1"
+            >
               View program
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </ButtonLink>

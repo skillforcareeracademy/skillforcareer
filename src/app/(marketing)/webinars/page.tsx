@@ -63,13 +63,13 @@ function WebinarGrid({
       <h2 className="mb-5 text-xl font-semibold">{title}</h2>
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((w) => (
-          <Link key={w.id} href={`/webinars/${w.slug}`} className="group block h-full">
+          <Link key={w.id} href={`/webinars/${w.slug}`} title={w.title} className="group block h-full">
             {/* A finished session goes grey, as the client asked. */}
             <Card className={`h-full gap-0 overflow-hidden p-0 transition-all group-hover:-translate-y-1 group-hover:shadow-xl ${muted ? "opacity-70 grayscale" : ""}`}>
               <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-rose-500 to-pink-600">
                 {w.coverImageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img {...imageProps(w.coverImageUrl, 400)} loading="lazy" decoding="async" alt={w.title} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                  <img {...imageProps(w.coverImageUrl, 400)} loading="lazy" decoding="async" alt={w.title} title={w.title} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 ) : (
                   <div className="flex size-full items-center justify-center text-white/90">
                     <Presentation className="size-10" />

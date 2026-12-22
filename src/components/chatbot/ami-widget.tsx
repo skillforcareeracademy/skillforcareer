@@ -687,6 +687,7 @@ export function AmiWidget({ surface = "public" }: { surface?: ChatSurface }) {
                   ) : (
                     <Link
                       href={line.action.url}
+                      title={line.action.label}
                       onClick={onFollowLink}
                       className="text-primary inline-flex items-center gap-1 text-sm font-medium hover:underline"
                     >

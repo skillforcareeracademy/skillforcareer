@@ -91,8 +91,8 @@ export const SECTIONS: LegalSection[] = [
       carefully before making payment. We do not offer refunds or cancellations for any
       reason, including but not limited to change of mind, missed classes, or discontinuation
       of the programme by you. For any fee or receipt-related question, contact us at{" "}
-      <a href={`mailto:${contact.email}`}>{contact.email}</a> or{" "}
-      <a href={`tel:${contact.phone}`}>{contact.phoneDisplay}</a>.
+      <a href={`mailto:${contact.email}`} title={`Email ${contact.email}`}>{contact.email}</a> or{" "}
+      <a href={`tel:${contact.phone}`} title={`Call ${contact.phoneDisplay}`}>{contact.phoneDisplay}</a>.
     </p>
   ),
 },
@@ -220,7 +220,7 @@ export const SECTIONS: LegalSection[] = [
         We may suspend or close an account that breaches these terms, that is used
         fraudulently, or where required by law. You can ask us to close your account at any
         time; fees already paid remain subject to the refund policy, and see our{" "}
-        <a href="/privacy">privacy policy</a> for what happens to your data.
+        <a href="/privacy" title="Privacy policy">privacy policy</a> for what happens to your data.
       </p>
     ),
   },
@@ -260,7 +260,7 @@ export const SECTIONS: LegalSection[] = [
         We may update these terms as our programmes and the law evolve. The date at the top of
         this page shows the current version; continuing to use the platform after an update
         means you accept it. Questions? Write to{" "}
-        <a href={`mailto:${contact.email}`}>{contact.email}</a>.
+        <a href={`mailto:${contact.email}`} title={`Email ${contact.email}`}>{contact.email}</a>.
       </p>
     ),
   },

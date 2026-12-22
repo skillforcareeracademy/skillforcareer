@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { getPublishedPost, relatedPosts } from "@/server/services/blog-service";
+import { withSeoAttributes } from "@/lib/html-seo";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,7 @@ export default async function BlogPostPage({
         <div className="mx-auto max-w-3xl">
           <Link
             href="/blog"
+            title="All articles"
             className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
           >
             <ArrowLeft className="size-4" /> All articles
@@ -64,7 +66,7 @@ export default async function BlogPostPage({
             {post.tags.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {post.tags.map((tag) => (
-                  <Link key={tag} href={`/blog?tag=${encodeURIComponent(tag)}`}>
+                  <Link key={tag} href={`/blog?tag=${encodeURIComponent(tag)}`} title={`Articles tagged ${tag}`}>
                     <Badge variant="outline" className="cursor-pointer">
                       {tag}
                     </Badge>
@@ -101,7 +103,8 @@ export default async function BlogPostPage({
             <div className="bg-muted relative mt-8 aspect-video overflow-hidden rounded-2xl border">
               <Image
                 src={post.coverUrl}
-                alt=""
+                alt={post.title}
+                title={post.title}
                 fill
                 sizes="(min-width: 1024px) 48rem, 100vw"
                 className="object-cover"
@@ -116,7 +119,7 @@ export default async function BlogPostPage({
               embeds, and no path for a reader to put anything into it. */}
           <div
             className="prose-blog mt-10"
-            dangerouslySetInnerHTML={{ __html: post.content }}
+            dangerouslySetInnerHTML={{ __html: withSeoAttributes(post.content, post.title) }}
           />
 
           {/* The file the academy attached to the article — a syllabus, a
@@ -135,7 +138,7 @@ export default async function BlogPostPage({
                   </p>
                 </div>
               </div>
-              <Button nativeButton={false} render={<a href={post.downloadUrl} download />}>
+              <Button nativeButton={false} render={<a href={post.downloadUrl} download title={post.downloadLabel || "Download"} />}>
                 <Download className="size-4" />
                 {post.downloadLabel || "Download"}
               </Button>
@@ -153,6 +156,7 @@ export default async function BlogPostPage({
                 <Link
                   key={other.id}
                   href={`/blog/${other.slug}`}
+                  title={other.title}
                   className="group block h-full"
                 >
                   <Card className="h-full gap-0 overflow-hidden p-0 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-lg">
@@ -160,7 +164,8 @@ export default async function BlogPostPage({
                       {other.coverUrl ? (
                         <Image
                           src={other.coverUrl}
-                          alt=""
+                          alt={other.title}
+                          title={other.title}
                           fill
                           sizes="(min-width: 1024px) 30vw, 100vw"
                           className="object-cover"
