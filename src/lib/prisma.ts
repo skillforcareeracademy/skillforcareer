@@ -15,8 +15,16 @@ function createPrismaClient() {
   // mariadb copy whose PoolConfig type differs only in an optional `stream`
   // callback signature. They are structurally compatible for the fields we set,
   // so bridge the duplicate-package type mismatch at this single call site.
+  //
+  // useTextProtocol: by default the adapter sends every query through the
+  // binary protocol (`execute`) AND turns the driver's prepared-statement cache
+  // off, so each query is a PREPARE round trip followed by an EXECUTE round
+  // trip. Against a database ~220 ms away that doubled the cost of every query.
+  // The text protocol sends the query once (values escaped by the driver), one
+  // round trip. Measured from the VPS: ~680 ms → ~218 ms per query.
   const adapter = new PrismaMariaDb(
     getMariaDbConfig() as ConstructorParameters<typeof PrismaMariaDb>[0],
+    { useTextProtocol: true },
   );
   const client = new PrismaClient({
     adapter,

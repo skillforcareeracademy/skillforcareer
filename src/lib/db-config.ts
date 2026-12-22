@@ -109,6 +109,13 @@ export function getMariaDbConfig(connectionUrl?: string): PoolConfig {
     //     that was going to finish.
     socketTimeout: 120_000,
     keepAliveDelay: 15_000,
+    // (4) Before handing out a connection that has been idle longer than this,
+    //     the pool pings it — one extra ~220 ms round trip to TiDB. The default
+    //     (500 ms) meant almost every request under light traffic paid that
+    //     ping. A connection idle under a minute is trusted (TCP keep-alive and
+    //     the SELECT 1 heartbeat in prisma.ts keep it healthy); one idle longer
+    //     is still checked, so a gateway-dropped connection is caught.
+    minDelayValidation: 60_000,
     // TiDB is MySQL-compatible; keep BigInt/decimal as strings to avoid
     // precision loss, and normalise timezone handling.
     bigIntAsNumber: false,
