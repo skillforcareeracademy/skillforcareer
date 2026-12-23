@@ -8,6 +8,7 @@ import {
   Upload,
   MoreHorizontal,
   Pencil,
+  Copy,
   Trash2,
   Loader2,
   ClipboardList,
@@ -256,6 +257,7 @@ export function AssignmentsClient({
   const [detailId, setDetailId] = useState<string | null>(null);
   const [questionsFor, setQuestionsFor] = useState<AssignmentRow | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [duplicating, setDuplicating] = useState<string | null>(null);
 
   const totalPages = Math.max(1, Math.ceil(total / query.pageSize));
   const hasFilters = Boolean(
@@ -364,6 +366,31 @@ export function AssignmentsClient({
       )
       .catch(() => {})
       .finally(() => setLoadingDetail(false));
+  }
+
+  /**
+   * Copy an assignment — the same action quizzes and study material offer. The
+   * copy keeps the course, batches, named learners, folder and settings and
+   * starts with an empty question bank (like a quiz); it is created hidden so an
+   * empty draft never shows to learners. It drops into the list as "… (copy)";
+   * the office opens it to add the questions and set when it goes live.
+   */
+  async function duplicate(a: AssignmentRow) {
+    setDuplicating(a.id);
+    try {
+      const res = await api.post<{ id: string; message: string }>(
+        `/api/assignments/${a.id}/duplicate`,
+        {},
+      );
+      toast.success(res.message);
+      router.refresh();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Couldn't duplicate.",
+      );
+    } finally {
+      setDuplicating(null);
+    }
   }
 
   async function onSubmit(e: FormEvent) {
@@ -508,6 +535,17 @@ export function AssignmentsClient({
           )}
           <DropdownMenuItem onClick={() => openEdit(a)}>
             <Pencil className="size-4" /> Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={duplicating === a.id}
+            onClick={() => void duplicate(a)}
+          >
+            {duplicating === a.id ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Copy className="size-4" />
+            )}
+            Duplicate
           </DropdownMenuItem>
           <DropdownMenuItem
             className="text-destructive focus:text-destructive"

@@ -2,7 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { moveToTrash } from "./trash-service";
 import { copyTitle, type ImportMode } from "@/lib/validations/import-mode";
 import { notify } from "./notification-service";
-import { groupsOfMany, groupOptions } from "./content-group-service";
+import {
+  groupsOfMany,
+  groupOptions,
+  groupsOf,
+  setGroupsFor,
+} from "./content-group-service";
 import { Prisma } from "@/generated/prisma/client";
 import { AppError } from "@/lib/api/errors";
 import { ASSIGNMENT_CSV_COLUMNS } from "@/lib/validations/assignment";
@@ -376,6 +381,88 @@ async function setAudience(
         ]
       : []),
   ]);
+}
+
+/**
+ * A copy is never live on arrival. A quiz or a piece of material has a draft
+ * flag to hold it back; an assignment has none — the only gate learners see is
+ * `releaseAt` — so the copy is parked far in the future and stays hidden until
+ * the office opens it. Duplicate drops the editor on the copy with "Opens on"
+ * set to this, ready to clear (go live now) or set to a real date.
+ */
+const HIDDEN_RELEASE = new Date("2999-12-31T18:30:00.000Z");
+
+/**
+ * Copy an assignment, the same way a quiz is duplicated — keep everything that
+ * says WHO and WHERE (course, batches, named learners, folders, settings) and
+ * start the copy with an empty question bank for the office to fill. The
+ * questions are deliberately NOT copied: with relationMode="prisma" every row
+ * is its own insert across the Singapore link, so stamping out a 100-question
+ * paper took a full minute — and like the quiz, "Duplicate" is used to make a
+ * fresh paper for the same cohort, not a byte-for-byte clone. The copy comes up
+ * hidden (see `HIDDEN_RELEASE`) so an empty draft never shows to learners.
+ * "ye bhi sahi hona chahiye assignment … me duplicate."
+ */
+export async function duplicateAssignment(
+  id: string,
+  createdById: string,
+): Promise<string> {
+  const source = await prisma.assignment.findUnique({
+    where: { id },
+    include: {
+      batches: { select: { batchId: true } },
+      students: { select: { userId: true } },
+    },
+  });
+  if (!source) throw AppError.notFound("That assignment no longer exists.");
+
+  // Independent reads up front, in parallel — each is a round-trip to a database
+  // a region away, so doing them one after another is the slow way.
+  const [siblings, assignmentNo, sequence, groups] = await Promise.all([
+    prisma.assignment.findMany({
+      where: { courseId: source.courseId },
+      select: { title: true },
+    }),
+    nextAssignmentNo(),
+    nextAssignmentSequence(source.courseId),
+    groupsOf("ASSIGNMENT", source.id),
+  ]);
+  const title = copyTitle(
+    source.title,
+    new Set(siblings.map((a) => a.title.toLowerCase())),
+  );
+
+  const copy = await prisma.assignment.create({
+    data: {
+      title,
+      description: source.description,
+      instructions: source.instructions,
+      courseId: source.courseId,
+      type: source.type,
+      gradingMode: source.gradingMode,
+      maxScore: source.maxScore,
+      maxScoreManual: source.maxScoreManual,
+      dueDate: source.dueDate,
+      allowLate: source.allowLate,
+      releaseAt: HIDDEN_RELEASE,
+      maxAttempts: source.maxAttempts,
+      allowPause: source.allowPause,
+      assignmentNo,
+      sequence,
+      createdById,
+    },
+    select: { id: true },
+  });
+
+  await setAudience(
+    copy.id,
+    source.batches.map((b) => b.batchId),
+    source.students.map((s) => s.userId),
+  );
+
+  if (groups.length > 0) await setGroupsFor("ASSIGNMENT", copy.id, groups);
+
+  return copy.id;
 }
 
 export async function createAssignment(input: AssignmentInput, createdById: string): Promise<string> {
