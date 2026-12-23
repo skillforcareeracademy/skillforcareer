@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -193,6 +200,11 @@ export function QuizzesClient({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  // Where this list's filters are remembered between visits, per panel (admin
+  // vs instructor). "jab mai back jane pr mere filter hatt jaate hain so filter
+  // hatna nhi chahiye jab tak mai khud na htau" — so they survive leaving the
+  // list for a quiz and coming back, however the office comes back.
+  const FILTERS_KEY = `sfc:quiz-filters:${basePath}`;
   const [search, setSearch] = useState(query.search ?? "");
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -283,10 +295,39 @@ export function QuizzesClient({
       if (merged.page && Number(merged.page) > 1)
         p.set("page", String(merged.page));
       const qs = p.toString();
+      // Remember the current filters (an empty string when the office clears
+      // them) so a later bare visit to the list can put them back.
+      try {
+        sessionStorage.setItem(FILTERS_KEY, qs);
+      } catch {
+        /* storage unavailable — persistence is a nicety, not a requirement */
+      }
       router.push(qs ? `${pathname}?${qs}` : pathname);
     },
-    [router, pathname, query],
+    [router, pathname, query, FILTERS_KEY],
   );
+
+  // On arriving at the list: if the URL already carries filters (a bookmark, or
+  // the browser's Back button), remember them; if it is bare but the office had
+  // filters set earlier, put them back. Runs once — never loops, because the
+  // restore is a replace and this is guarded.
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    const current = window.location.search.replace(/^\?/, "");
+    try {
+      if (current) {
+        sessionStorage.setItem(FILTERS_KEY, current);
+        return;
+      }
+      const saved = sessionStorage.getItem(FILTERS_KEY);
+      if (saved) router.replace(`${pathname}?${saved}`);
+    } catch {
+      /* storage unavailable — skip restoring */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function clearFilters() {
     setSearch("");

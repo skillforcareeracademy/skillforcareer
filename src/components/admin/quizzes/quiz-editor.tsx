@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CheckSquare,
+  Copy,
   CopyX,
   Loader2,
   Plus,
@@ -280,6 +281,7 @@ export function QuizEditor({
   const [dupFound, setDupFound] = useState<DuplicateScan | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
   const [dialogNonce, setDialogNonce] = useState(0);
   const [dialog, setDialog] = useState<{ open: boolean; editing: EditableQuestion | null }>({
     open: false,
@@ -434,6 +436,30 @@ export function QuizEditor({
     }
   }
 
+  /**
+   * Copy this paper and open the copy — the same action the list offers, put
+   * here too because the office is already inside the quiz when they decide to
+   * reuse it ("duplicate quiz ka option yaha bhi de do … duplicate hote hi khul
+   * jaaye new wali"). The copy keeps the batches, folder and settings and comes
+   * up with an empty question bank, ready to fill in.
+   */
+  async function duplicate() {
+    setDuplicating(true);
+    try {
+      const res = await api.post<{ id: string; message: string }>(
+        `/api/quizzes/${quiz.id}/duplicate`,
+        {},
+      );
+      toast.success(res.message);
+      router.push(`${basePath}/${res.id}`);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : "Couldn't copy that quiz.",
+      );
+      setDuplicating(false);
+    }
+  }
+
   async function togglePublish() {
     setPublishing(true);
     try {
@@ -481,20 +507,34 @@ export function QuizEditor({
           title={quiz.sequence > 0 ? `${quiz.sequence}. ${quiz.title}` : quiz.title}
           description={`${quiz.quizNo > 0 ? `Quiz no. Q${quiz.quizNo} · ` : ""}${quiz.isPublished ? "Published" : "Draft"}`}
           actions={
-            <Button
-              variant={quiz.isPublished ? "outline" : "default"}
-              onClick={togglePublish}
-              disabled={publishing}
-            >
-              {publishing ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : quiz.isPublished ? (
-                <Undo2 className="size-4" />
-              ) : (
-                <Send className="size-4" />
-              )}
-              {quiz.isPublished ? "Unpublish" : "Publish"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={duplicate}
+                disabled={duplicating}
+              >
+                {duplicating ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Copy className="size-4" />
+                )}
+                Duplicate
+              </Button>
+              <Button
+                variant={quiz.isPublished ? "outline" : "default"}
+                onClick={togglePublish}
+                disabled={publishing}
+              >
+                {publishing ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : quiz.isPublished ? (
+                  <Undo2 className="size-4" />
+                ) : (
+                  <Send className="size-4" />
+                )}
+                {quiz.isPublished ? "Unpublish" : "Publish"}
+              </Button>
+            </div>
           }
         />
       </div>
