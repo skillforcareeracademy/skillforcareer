@@ -678,12 +678,26 @@ function PaymentFormBody({
                 htmlFor="pay-date"
                 hint="Leave blank to use the current time."
               >
-                <Input
-                  id="pay-date"
-                  type="datetime-local"
-                  value={form.paidAt}
-                  onChange={(e) => set("paidAt", e.target.value)}
-                />
+                {/* Own Clear — the iPad picker's Reset doesn't wipe a
+                    controlled value, so this is the dependable way to empty it. */}
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="pay-date"
+                    type="datetime-local"
+                    value={form.paidAt}
+                    onChange={(e) => set("paidAt", e.target.value)}
+                  />
+                  {form.paidAt && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => set("paidAt", "")}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
               </Field>
             )}
 
@@ -808,20 +822,44 @@ function PaymentFormBody({
                         />
                       </Field>
                       <Field label="First due" htmlFor="pay-from">
-                        <Input
-                          id="pay-from"
-                          type="datetime-local"
-                          value={form.scheduleFrom}
-                          onChange={(e) => set("scheduleFrom", e.target.value)}
-                        />
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id="pay-from"
+                            type="datetime-local"
+                            value={form.scheduleFrom}
+                            onChange={(e) => set("scheduleFrom", e.target.value)}
+                          />
+                          {form.scheduleFrom && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => set("scheduleFrom", "")}
+                            >
+                              Clear
+                            </Button>
+                          )}
+                        </div>
                       </Field>
                       <Field label="Last due (optional)" htmlFor="pay-to">
-                        <Input
-                          id="pay-to"
-                          type="datetime-local"
-                          value={form.scheduleTo}
-                          onChange={(e) => set("scheduleTo", e.target.value)}
-                        />
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id="pay-to"
+                            type="datetime-local"
+                            value={form.scheduleTo}
+                            onChange={(e) => set("scheduleTo", e.target.value)}
+                          />
+                          {form.scheduleTo && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => set("scheduleTo", "")}
+                            >
+                              Clear
+                            </Button>
+                          )}
+                        </div>
                       </Field>
                     </div>
                     <p className="text-muted-foreground text-xs">
@@ -851,20 +889,39 @@ function PaymentFormBody({
                       <div key={i} className="flex flex-wrap items-end gap-2">
                         <div className="min-w-40 flex-1 basis-48 space-y-1">
                           <Label className="text-xs">Due on</Label>
-                          <Input
-                            type="datetime-local"
-                            value={row.dueDate}
-                            onChange={(e) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                manual: prev.manual.map((r, j) =>
-                                  j === i
-                                    ? { ...r, dueDate: e.target.value }
-                                    : r,
-                                ),
-                              }))
-                            }
-                          />
+                          <div className="flex items-center gap-2">
+                            <Input
+                              type="datetime-local"
+                              value={row.dueDate}
+                              onChange={(e) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  manual: prev.manual.map((r, j) =>
+                                    j === i
+                                      ? { ...r, dueDate: e.target.value }
+                                      : r,
+                                  ),
+                                }))
+                              }
+                            />
+                            {row.dueDate && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    manual: prev.manual.map((r, j) =>
+                                      j === i ? { ...r, dueDate: "" } : r,
+                                    ),
+                                  }))
+                                }
+                              >
+                                Clear
+                              </Button>
+                            )}
+                          </div>
                         </div>
                         <div className="w-28 space-y-1">
                           <Label className="text-xs">Amount (₹)</Label>

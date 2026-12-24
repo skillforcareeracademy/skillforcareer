@@ -364,6 +364,32 @@ function groupWhere(categoryId: string | null, subCategoryId: string | null): Pr
   return { categoryId: null, subCategoryId: null };
 }
 
+/**
+ * The quiz just before and just after this one in its group's numbered order,
+ * so the editor can offer Previous/Next and the office can walk a folder of
+ * papers without going back to the list each time.
+ */
+export async function quizNeighbors(quiz: {
+  categoryId: string | null;
+  subCategoryId: string | null;
+  sequence: number;
+}): Promise<{ prevId: string | null; nextId: string | null }> {
+  const where = groupWhere(quiz.categoryId, quiz.subCategoryId);
+  const [prev, next] = await Promise.all([
+    prisma.quiz.findFirst({
+      where: { ...where, sequence: { lt: quiz.sequence } },
+      orderBy: { sequence: "desc" },
+      select: { id: true },
+    }),
+    prisma.quiz.findFirst({
+      where: { ...where, sequence: { gt: quiz.sequence } },
+      orderBy: { sequence: "asc" },
+      select: { id: true },
+    }),
+  ]);
+  return { prevId: prev?.id ?? null, nextId: next?.id ?? null };
+}
+
 export async function updateQuiz(id: string, input: UpdateQuizInput): Promise<void> {
   const existing = await prisma.quiz.findUnique({
     where: { id },

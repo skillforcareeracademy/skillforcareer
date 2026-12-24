@@ -366,6 +366,17 @@ export function Whiteboard() {
           <Button size="sm" variant="ghost" onClick={undo} disabled={strokes.length === 0}>
             <Undo2 className="size-4" /> Undo
           </Button>
+          {/* One-click wipe — "Clean ek click me krne ka option bhi de do". It
+              only empties the canvas; a saved page stays saved until you Save. */}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={clear}
+            disabled={strokes.length === 0}
+            className="text-muted-foreground"
+          >
+            <Trash2 className="size-4" /> Clear
+          </Button>
           <span className="text-muted-foreground ms-auto text-xs">
             {openId ? `Editing “${title}”` : "Unsaved page"} · {strokes.length} stroke
             {strokes.length === 1 ? "" : "s"}

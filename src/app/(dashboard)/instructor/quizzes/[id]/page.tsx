@@ -6,6 +6,7 @@ import {
   getQuizEdit,
   listCoursesForSelect,
   listBatchesForSelect,
+  quizNeighbors,
 } from "@/server/services/quiz-service";
 import { listStudentsForSelect } from "@/server/services/assignment-service";
 import { listQuizCategoryOptions } from "@/server/services/quiz-category-service";
@@ -40,15 +41,17 @@ export default async function InstructorQuizEditorPage({
     if (!owned) notFound();
   }
 
-  const [courses, batches, students, categories, { settings }] = await Promise.all([
-    listCoursesForSelect(isStaff ? undefined : user.id),
-    listBatchesForSelect(undefined, isStaff ? undefined : user.id),
-    // Scoped to the quiz's own course, so an instructor only ever sees the
-    // learners they teach.
-    listStudentsForSelect(quiz.courseId ?? undefined),
-    listQuizCategoryOptions(),
-    getSettings(),
-  ]);
+  const [courses, batches, students, categories, { settings }, neighbors] =
+    await Promise.all([
+      listCoursesForSelect(isStaff ? undefined : user.id),
+      listBatchesForSelect(undefined, isStaff ? undefined : user.id),
+      // Scoped to the quiz's own course, so an instructor only ever sees the
+      // learners they teach.
+      listStudentsForSelect(quiz.courseId ?? undefined),
+      listQuizCategoryOptions(),
+      getSettings(),
+      quizNeighbors(quiz),
+    ]);
   return (
     <QuizEditor
       quiz={quiz}
@@ -59,6 +62,7 @@ export default async function InstructorQuizEditorPage({
       attemptDefault={settings.quizAttemptLimit}
       basePath="/instructor/quizzes"
       canExport={isStaff}
+      neighbors={neighbors}
     />
   );
 }

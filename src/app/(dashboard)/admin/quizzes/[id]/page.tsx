@@ -6,6 +6,7 @@ import {
   getQuizEdit,
   listCoursesForSelect,
   listBatchesForSelect,
+  quizNeighbors,
 } from "@/server/services/quiz-service";
 import { listStudentsForSelect } from "@/server/services/assignment-service";
 import { listQuizCategoryOptions } from "@/server/services/quiz-category-service";
@@ -25,14 +26,16 @@ export default async function QuizEditorPage({
 
   const quiz = await getQuizEdit(id).catch(() => null);
   if (!quiz) notFound();
-  const [courses, batches, students, categories, { settings }] = await Promise.all([
-    listCoursesForSelect(),
-    listBatchesForSelect(),
-    // Shared with assignments — the same "set this for one learner" picker.
-    listStudentsForSelect(),
-    listQuizCategoryOptions(),
-    getSettings(),
-  ]);
+  const [courses, batches, students, categories, { settings }, neighbors] =
+    await Promise.all([
+      listCoursesForSelect(),
+      listBatchesForSelect(),
+      // Shared with assignments — the same "set this for one learner" picker.
+      listStudentsForSelect(),
+      listQuizCategoryOptions(),
+      getSettings(),
+      quizNeighbors(quiz),
+    ]);
 
   return (
     <QuizEditor
@@ -42,6 +45,7 @@ export default async function QuizEditorPage({
       students={students}
       categories={categories}
       attemptDefault={settings.quizAttemptLimit}
+      neighbors={neighbors}
     />
   );
 }

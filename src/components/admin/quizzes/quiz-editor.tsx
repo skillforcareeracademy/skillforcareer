@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   CopyX,
   Loader2,
@@ -153,6 +155,7 @@ export function QuizEditor({
   basePath = "/admin/quizzes",
   canExport = true,
   attemptDefault = 0,
+  neighbors,
 }: {
   quiz: Quiz;
   courses: CourseOption[];
@@ -166,6 +169,8 @@ export function QuizEditor({
   canExport?: boolean;
   /** Settings → Learning's attempt cap, used when this quiz names none. */
   attemptDefault?: number;
+  /** The quiz before/after this one in its group, for the Prev/Next buttons. */
+  neighbors?: { prevId: string | null; nextId: string | null };
 }) {
   const router = useRouter();
   const [form, setForm] = useState({
@@ -497,12 +502,42 @@ export function QuizEditor({
   return (
     <div className="space-y-6">
       <div>
-        <Link
-          href={basePath}
-          className="text-muted-foreground hover:text-foreground mb-3 inline-flex items-center gap-1.5 text-sm"
-        >
-          <ArrowLeft className="size-4" /> Back to quizzes
-        </Link>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <Link
+            href={basePath}
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
+          >
+            <ArrowLeft className="size-4" /> Back to quizzes
+          </Link>
+          {/* Walk the folder of papers without going back to the list —
+              "open next and previous quiz ka button bna do". */}
+          {neighbors && (neighbors.prevId || neighbors.nextId) && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!neighbors.prevId}
+                onClick={() =>
+                  neighbors.prevId &&
+                  router.push(`${basePath}/${neighbors.prevId}`)
+                }
+              >
+                <ChevronLeft className="size-4" /> Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!neighbors.nextId}
+                onClick={() =>
+                  neighbors.nextId &&
+                  router.push(`${basePath}/${neighbors.nextId}`)
+                }
+              >
+                Next <ChevronRight className="size-4" />
+              </Button>
+            </div>
+          )}
+        </div>
         <PageHeader
           title={quiz.sequence > 0 ? `${quiz.sequence}. ${quiz.title}` : quiz.title}
           description={`${quiz.quizNo > 0 ? `Quiz no. Q${quiz.quizNo} · ` : ""}${quiz.isPublished ? "Published" : "Draft"}`}
