@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Season } from "@/lib/season";
 
 /**
- * Winter snow over the page (with a sprinkle of gold confetti for New Year).
+ * Winter snow over the page, at Christmas and New Year alike.
  * When the site opens, a burst of snowflakes falls across the whole screen once,
  * then a gentle snowfall keeps going. Fixed and pointer-events: none, so it never
  * shifts the layout or blocks a click; lighter on phones, off for reduced motion.
@@ -22,8 +22,8 @@ function makeBits(season: "christmas" | "newyear", burstCount: number, steadyCou
   for (let i = 0; i < burstCount + steadyCount; i++) {
     const burst = i < burstCount;
     const r = (n: number) => rand(i, n);
-    // Winter snow in both seasons; New Year mixes in a little gold confetti.
-    const snow = season === "christmas" || r(8) > 0.25;
+    // Only snow, in both seasons.
+    const snow = true;
     out.push({
       left: r(1) * 100,
       // Burst: everything starts at the top within ~2.5s, so the screen fills as the page opens.
