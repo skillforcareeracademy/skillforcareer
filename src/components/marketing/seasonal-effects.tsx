@@ -17,7 +17,7 @@ function rand(i: number, n: number) {
   return (((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1) + 1) % 1;
 }
 
-function makeBits(season: "christmas" | "newyear", burstCount: number, steadyCount: number): Bit[] {
+function makeBits(season: "christmas" | "newyear", burstCount: number, steadyCount: number, small = false): Bit[] {
   const out: Bit[] = [];
   for (let i = 0; i < burstCount + steadyCount; i++) {
     const burst = i < burstCount;
@@ -30,7 +30,7 @@ function makeBits(season: "christmas" | "newyear", burstCount: number, steadyCou
       // Steady: negative delays spread the flakes over the screen from the start.
       delay: burst ? r(2) * 2.5 : -r(2) * 16,
       duration: burst ? 5 + r(3) * 4 : snow ? 10 + r(3) * 10 : 8 + r(3) * 6,
-      size: snow ? (r(7) > 0.45 ? 12 + r(4) * 16 : 4 + r(4) * 5) : 7 + r(4) * 6,
+      size: snow ? (r(7) > 0.45 ? (small ? 9 + r(4) * 9 : 12 + r(4) * 16) : 3 + r(4) * (small ? 3 : 5)) : 7 + r(4) * 6,
       drift: (r(5) - 0.5) * (burst ? 160 : 90),
       kind: snow ? (r(7) > 0.45 ? "flake" : "dot") : "confetti",
       color: snow ? (r(6) > 0.5 ? "#ffffff" : "#dbeafe") : CONFETTI[i % CONFETTI.length],
@@ -55,7 +55,7 @@ export function SeasonalEffects({ season }: { season: Season }) {
   useEffect(() => {
     if (!season || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const mobile = window.innerWidth < 768;
-    setBits(makeBits(season, mobile ? 28 : 60, mobile ? 14 : 28));
+    setBits(makeBits(season, mobile ? 24 : 60, mobile ? 12 : 28, mobile));
     // Drop the opening burst once it has fallen, so only the gentle snowfall keeps running.
     const t = window.setTimeout(() => setBits((b) => b.filter((x) => !x.burst)), 12_000);
     return () => window.clearTimeout(t);
@@ -66,7 +66,7 @@ export function SeasonalEffects({ season }: { season: Season }) {
   return (
     <div className="sx-layer" aria-hidden="true">
       <style>{`
-        .sx-layer{position:fixed;inset:0;pointer-events:none;z-index:45;overflow:hidden}
+        .sx-layer{position:fixed;inset:0;pointer-events:none;z-index:35;overflow:hidden}
         .sx-bit{position:absolute;top:-40px;will-change:transform;animation-name:sx-fall;animation-timing-function:linear;animation-iteration-count:infinite}
         .sx-bit.sx-once{animation-iteration-count:1;animation-fill-mode:both}
         .sx-flake{filter:drop-shadow(0 0 2px rgba(59,130,246,.55)) drop-shadow(0 1px 1px rgba(30,64,175,.35));opacity:.95}

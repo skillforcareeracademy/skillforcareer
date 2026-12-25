@@ -39,19 +39,19 @@ export function FestiveBar({ season, brand, ctaHref, ctaLabel, offer }: { season
         <Link
           href={ctaHref}
           title={`${offer.headline} ${offer.deal} ${offer.terms}`}
-          className="group relative mx-auto flex max-w-7xl flex-col items-center justify-center gap-0.5 px-10 py-2 text-center sm:flex-row sm:gap-3 sm:py-2.5"
+          className="group relative mx-auto flex max-w-7xl flex-col items-center justify-center gap-1 px-3 pb-2.5 pt-2 text-center sm:flex-row sm:gap-3 sm:px-10 sm:py-2.5"
         >
-          <span className="flex items-center gap-1.5 text-[13px] font-extrabold tracking-wide sm:text-[15px]">
+          <span className="flex items-center gap-1.5 text-[14px] font-extrabold leading-tight tracking-wide sm:text-[15px]">
             <span aria-hidden="true" className="text-base sm:text-lg">🎅</span>
             <span className="fb-shine">{offer.headline}</span>
             <span aria-hidden="true" className="text-base sm:text-lg">🎁</span>
           </span>
           <span aria-hidden="true" className="hidden h-4 w-px bg-white/40 sm:block" />
-          <span className="flex flex-wrap items-center justify-center gap-1.5 text-[12px] font-semibold sm:text-sm">
-            <span className="rounded-md bg-yellow-300 px-2 py-0.5 text-[13px] font-black text-red-800 shadow-[0_0_12px_rgba(253,224,71,.65)] sm:text-[15px]">{offer.deal}</span>
+          <span className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[12.5px] font-semibold leading-tight sm:text-sm">
+            <span className="rounded-full bg-yellow-300 px-2.5 py-0.5 text-[12.5px] font-black text-red-800 shadow-[0_0_12px_rgba(253,224,71,.65)] sm:text-[15px]">{offer.deal}</span>
             <span>{offer.terms}</span>
           </span>
-          <span aria-hidden="true" className="absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full bg-white/20 text-sm transition group-hover:translate-x-0.5 group-hover:bg-white/30">→</span>
+          <span aria-hidden="true" className="absolute right-3 top-1/2 hidden h-6 w-6 sm:grid -translate-y-1/2 place-items-center rounded-full bg-white/20 text-sm transition group-hover:translate-x-0.5 group-hover:bg-white/30">→</span>
         </Link>
       ) : (
       <div className="relative mx-auto flex max-w-7xl items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-xs sm:text-sm">
