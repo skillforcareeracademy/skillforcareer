@@ -11,6 +11,7 @@ import {
 import { SiteMetaPixel } from "@/components/shared/site-meta-pixel";
 import { getPublicMetaPixelId } from "@/server/services/ad-config-service";
 import { siteConfig } from "@/config/site";
+import { DEFAULT_DESCRIPTION, shareCard } from "@/lib/share-card";
 import "./globals.css";
 
 // `--font-sans` is what globals.css / Tailwind's font-sans resolves to.
@@ -34,8 +35,15 @@ export async function generateMetadata(): Promise<Metadata> {
   const keywords = settings.metaKeywords?.trim()
     ? settings.metaKeywords.split(",").map((k) => k.trim()).filter(Boolean)
     : [...siteConfig.keywords];
-  const description = settings.metaDescription?.trim() || siteConfig.description;
+  // The old built-in line was saved into settings as-is; treat it as "not set".
+  const savedDescription = settings.metaDescription?.trim();
+  const description =
+    savedDescription && savedDescription !== siteConfig.description ? savedDescription : DEFAULT_DESCRIPTION;
   const title = `${settings.siteName} — ${settings.tagline}`;
+
+  // The card a shared link shows: festive at Christmas / New Year, regular otherwise.
+  const card = shareCard(settings.siteName);
+  const images = [{ url: card.image, width: 1200, height: 630, alt: card.imageAlt, type: "image/png" }];
 
   return {
     ...baseMetadata,
@@ -43,13 +51,18 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     keywords,
     applicationName: settings.siteName,
+    // No og:url here: every page would inherit the home page's address, and
+    // Facebook/WhatsApp then preview the home page for any shared link. The
+    // home page sets its own; elsewhere the crawler uses the link it was given.
     openGraph: {
-      ...baseMetadata.openGraph,
+      type: "website",
+      locale: siteConfig.locale,
       siteName: settings.siteName,
-      title,
-      description,
+      title: card.title,
+      description: card.description,
+      images,
     },
-    twitter: { ...baseMetadata.twitter, title: settings.siteName, description },
+    twitter: { card: "summary_large_image", title: card.title, description: card.description, images },
     icons: { icon: faviconUrl, apple: faviconUrl },
     // Search Console proves ownership by reading this tag off the site. Only
     // emitted once a code is saved, so an unconnected site stays clean.

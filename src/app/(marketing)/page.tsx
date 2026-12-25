@@ -1,4 +1,8 @@
 import { Fragment, type ReactNode } from "react";
+import type { Metadata } from "next";
+import { siteConfig } from "@/config/site";
+import { shareCard } from "@/lib/share-card";
+import { getSettings } from "@/server/services/settings-service";
 import { isMobileApp } from "@/lib/app-detect";
 import { Hero } from "@/components/marketing/hero";
 import { StatsBand } from "@/components/marketing/stats-band";
@@ -70,6 +74,26 @@ function renderSection(section: HomeSection): ReactNode {
     case "coursePromos":
       return null;
   }
+}
+
+/** The home page's own share card, with its canonical address. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { settings } = await getSettings();
+  const card = shareCard(settings.siteName);
+  const images = [{ url: card.image, width: 1200, height: 630, alt: card.imageAlt, type: "image/png" }];
+  return {
+    alternates: { canonical: "/" },
+    openGraph: {
+      type: "website",
+      url: siteConfig.url,
+      locale: siteConfig.locale,
+      siteName: settings.siteName,
+      title: card.title,
+      description: card.description,
+      images,
+    },
+    twitter: { card: "summary_large_image", title: card.title, description: card.description, images },
+  };
 }
 
 export default async function HomePage() {
