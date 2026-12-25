@@ -68,11 +68,6 @@ const nextConfig: NextConfig = {
    * the hosted deployment keeps building exactly as it does today.
    */
   ...(process.env.SFC_VPS_BUILD === "1" ? { output: "standalone" as const } : {}),
-  // The share-card picture reads its fonts off disk; the standalone build only
-  // carries files it can see being imported, so name them here.
-  outputFileTracingIncludes: {
-    "/share-image/[theme]": ["./src/assets/og-fonts/**"],
-  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [

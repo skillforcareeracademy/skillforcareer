@@ -43,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   // The card a shared link shows: festive at Christmas / New Year, regular otherwise.
   const card = shareCard(settings.siteName);
-  const images = [{ url: card.image, width: 1200, height: 630, alt: card.imageAlt, type: "image/jpeg" }];
+  const images = [{ url: card.image, width: 1200, height: 630, alt: card.imageAlt }];
 
   return {
     ...baseMetadata,

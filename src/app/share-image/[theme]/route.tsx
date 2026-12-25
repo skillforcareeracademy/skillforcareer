@@ -1,7 +1,6 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import sharp from "sharp";
 
 /**
  * The picture a shared skillforcareer.com link shows (1200×630) — built like an
@@ -83,17 +82,29 @@ const SNOW: [number, number, number, number][] = [
   [1150, 600, 18, 0.55], [300, 600, 14, 0.4], [470, 150, 14, 0.4], [20, 600, 20, 0.5], [655, 200, 18, 0.5],
 ];
 
-export async function GET(_req: Request, { params }: { params: Promise<{ theme: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ theme: string }> }) {
   const { theme: raw } = await params;
+
+  // A pre-made JPEG (~100 KB, made by scripts/render-share-cards.mjs) wins: the
+  // drawn PNG is ~650 KB, and WhatsApp drops preview pictures much over 300 KB.
+  // `?draw=1` skips it — that is how the script gets the drawing to convert.
+  if (/^[a-z0-9-]+$/.test(raw) && new URL(req.url).searchParams.get("draw") !== "1") {
+    const ready = await file(`public/images/share/cards/${raw}.jpg`);
+    if (ready) {
+      return new Response(new Uint8Array(ready), {
+        headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400, s-maxage=31536000, immutable" },
+      });
+    }
+  }
   const theme = raw.startsWith("christmas") ? "christmas" : raw.startsWith("newyear") ? "newyear" : "default";
   const year = Number(raw.split("-")[1]) || new Date().getFullYear();
 
   const [logo, photo, f500, f700, f800] = await Promise.all([
     file("public/images/brand/logo.png"),
     file(`public/images/share/learners-${theme}.jpg`),
-    file("src/assets/og-fonts/Inter-500.ttf"),
-    file("src/assets/og-fonts/Inter-700.ttf"),
-    file("src/assets/og-fonts/Inter-800.ttf"),
+    file("public/og-fonts/Inter-500.ttf"),
+    file("public/og-fonts/Inter-700.ttf"),
+    file("public/og-fonts/Inter-800.ttf"),
   ]);
   const fonts = [
     f500 && { name: "Inter", data: f500, weight: 500 as const, style: "normal" as const },
@@ -138,7 +149,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ theme: 
     </div>
   );
 
-  const png = new ImageResponse(
+  return new ImageResponse(
     (
       <div style={{ width: W, height: H, display: "flex", position: "relative", fontFamily: "Inter", background: palette.bg, overflow: "hidden" }}>
         {/* Soft glows */}
@@ -229,16 +240,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ theme: 
         </div>
       </div>
     ),
-    { width: W, height: H, fonts },
-  );
-
-  // Sent as a JPEG: the PNG is ~650 KB, and WhatsApp drops the preview picture
-  // for images much over 300 KB. At this quality the card is ~100 KB.
-  const jpeg = await sharp(Buffer.from(await png.arrayBuffer())).jpeg({ quality: 84, mozjpeg: true }).toBuffer();
-  return new Response(new Uint8Array(jpeg), {
-    headers: {
-      "Content-Type": "image/jpeg",
-      "Cache-Control": "public, max-age=86400, s-maxage=31536000, immutable",
+    {
+      width: W,
+      height: H,
+      fonts,
+      headers: { "Cache-Control": "public, max-age=86400, s-maxage=31536000, immutable" },
     },
-  });
+  );
 }
