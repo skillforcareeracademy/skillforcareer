@@ -2,7 +2,10 @@ import Link from "next/link";
 import { newYearNumber, type Season } from "@/lib/season";
 
 /** Festive strip above the header. Server-rendered, so it is part of the page from the first paint (no layout shift). */
-export function FestiveBar({ season, brand, ctaHref, ctaLabel }: { season: Season; brand: string; ctaHref: string; ctaLabel: string }) {
+/** A seasonal offer shown in place of the greeting (the client's own wording). */
+export type FestiveOffer = { headline: string; deal: string; terms: string; ctaLabel: string };
+
+export function FestiveBar({ season, brand, ctaHref, ctaLabel, offer }: { season: Season; brand: string; ctaHref: string; ctaLabel: string; offer?: FestiveOffer | null }) {
   if (!season) return null;
   const xmas = season === "christmas";
   const title = xmas ? "Merry Christmas" : `Happy New Year ${newYearNumber()}`;
@@ -31,6 +34,20 @@ export function FestiveBar({ season, brand, ctaHref, ctaLabel }: { season: Seaso
           style={{ left: `${(i * 7.3 + 3) % 100}%`, top: `${(i * 37) % 80 + 10}%`, width: i % 3 ? 3 : 4, height: i % 3 ? 3 : 4, animationDelay: `${(i % 7) * 0.45}s`, background: xmas ? "#fff" : "#fde68a" }}
         />
       ))}
+      {offer ? (
+        <div className="relative mx-auto flex max-w-7xl items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-xs sm:text-sm">
+          <span aria-hidden="true" className="text-base leading-none sm:text-lg">🎅</span>
+          <p className="leading-snug">
+            <strong className="fb-shine hidden font-bold tracking-wide md:inline">{offer.headline} </strong>
+            <span aria-hidden="true" className="hidden md:inline">🎁 </span>
+            <span className="mx-1 inline-block rounded-md bg-yellow-300 px-1.5 py-0.5 font-extrabold text-red-800 shadow-sm">{offer.deal}</span>
+            <span className="font-semibold">{offer.terms}</span>
+          </p>
+          <Link href={ctaHref} title={`${offer.ctaLabel} – ${offer.deal} ${offer.terms}`} className="shrink-0 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-red-700 shadow-sm transition hover:bg-yellow-100 sm:text-xs">
+            {offer.ctaLabel} →
+          </Link>
+        </div>
+      ) : (
       <div className="relative mx-auto flex max-w-7xl items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-xs sm:text-sm">
         <span aria-hidden="true" className="text-base leading-none sm:text-lg">🎄</span>
         <p className="leading-snug">
@@ -42,6 +59,7 @@ export function FestiveBar({ season, brand, ctaHref, ctaLabel }: { season: Seaso
         </Link>
         <span aria-hidden="true" className="hidden text-base leading-none sm:inline sm:text-lg">{xmas ? "🎅" : "🥂"}</span>
       </div>
+      )}
     </div>
   );
 }

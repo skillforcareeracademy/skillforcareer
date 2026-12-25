@@ -18,6 +18,14 @@ export type ShareCard = {
 
 const COURSES = "Medical Coding, Digital Marketing, Full-Stack Web Development, Data Analysis & Spoken English";
 
+/** The client's Christmas offer (strip above the header + Christmas share card). */
+export const CHRISTMAS_OFFER = {
+  headline: "Santa's Got a Special Gift for You!",
+  deal: "50% OFF",
+  terms: "on all courses. Limited time offer!",
+  ctaLabel: "Grab the offer",
+};
+
 /** The everyday description: search results, and the share card outside festive seasons. */
 export const DEFAULT_DESCRIPTION =
   "Job-ready courses in Medical Coding, Digital Marketing, Full-Stack Development, Data Analysis & Spoken English — live & offline classes with placement support.";
@@ -28,10 +36,10 @@ export function shareCard(siteName = "Skill For Career Academy"): ShareCard {
     const year = newYearNumber() - 1;
     return {
       theme: "christmas",
-      title: `🎄 Merry Christmas from ${siteName} — Gift Yourself a New Skill`,
-      description: `This Christmas, gift yourself a job-ready skill: ${COURSES}. Live, offline & recorded classes with certificates and placement support.`,
-      image: `/share-image/christmas-${year}`,
-      imageAlt: `Merry Christmas from ${siteName} — gift yourself a new skill this Christmas`,
+      title: `🎅 Santa's Got a Special Gift for You! 50% OFF on All Courses | ${siteName}`,
+      description: `Merry Christmas! 🎁 50% OFF on all courses at ${siteName} — ${COURSES}. Live, offline & recorded classes with placement support. Limited time offer!`,
+      image: `/share-image/christmas-${year}-offer`,
+      imageAlt: `Merry Christmas from ${siteName} — 50% OFF on all courses, limited time offer`,
     };
   }
   if (season === "newyear") {

@@ -115,6 +115,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ theme: s
   const photoSrc = dataUri(photo, "image/jpeg");
 
   const xmas = theme === "christmas";
+  const offer = xmas && raw.endsWith("-offer"); // the client's 50% OFF Christmas offer
   const ny = theme === "newyear";
   const dark = xmas || ny;
 
@@ -127,12 +128,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ theme: s
   const text = dark ? "white" : "#140a1f";
   const sub = dark ? "rgba(255,255,255,.85)" : "#4b3b55";
 
-  const badge = xmas ? "CHRISTMAS ADMISSIONS OPEN" : ny ? `NEW YEAR ${year} ADMISSIONS OPEN` : "ADMISSIONS OPEN";
+  const badge = offer ? "CHRISTMAS SPECIAL · LIMITED TIME" : xmas ? "CHRISTMAS ADMISSIONS OPEN" : ny ? `NEW YEAR ${year} ADMISSIONS OPEN` : "ADMISSIONS OPEN";
 
   const Headline = xmas ? (
     <div style={{ display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", fontSize: 66, fontWeight: 800, lineHeight: 1, color: "white", letterSpacing: -1, whiteSpace: "nowrap" }}>Merry Christmas</div>
-      <div style={{ display: "flex", fontSize: 32, fontWeight: 800, lineHeight: 1.15, marginTop: 12, color: palette.accent, whiteSpace: "nowrap" }}>Gift yourself a career-ready skill</div>
+      <div style={{ display: "flex", fontSize: 32, fontWeight: 800, lineHeight: 1.15, marginTop: 12, color: palette.accent, whiteSpace: "nowrap" }}>{offer ? "Santa's got a special gift for you!" : "Gift yourself a career-ready skill"}</div>
     </div>
   ) : ny ? (
     <div style={{ display: "flex", flexDirection: "column" }}>
@@ -192,8 +193,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ theme: s
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 30px", borderRadius: 16, background: palette.cta, color: palette.ctaFg, fontSize: 28, fontWeight: 800, boxShadow: "0 12px 28px rgba(0,0,0,.28)" }}>
-              Enroll Now →
+            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: offer ? "16px 24px" : "16px 30px", borderRadius: 16, background: palette.cta, color: palette.ctaFg, fontSize: offer ? 26 : 28, fontWeight: 800, whiteSpace: "nowrap", boxShadow: "0 12px 28px rgba(0,0,0,.28)" }}>
+              {offer ? "Grab 50% OFF →" : "Enroll Now →"}
             </div>
             <div style={{ display: "flex", flexDirection: "column" }}>
               <div style={{ display: "flex", fontSize: 24, fontWeight: 800, color: text }}>www.skillforcareer.com</div>
@@ -218,6 +219,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ theme: s
             </div>
           )}
 
+          {offer && (
+            <div style={{ position: "absolute", left: -58, top: 120, width: 168, height: 168, borderRadius: 168, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "radial-gradient(circle at 35% 30%, #ef4444 0%, #b91c1c 70%)", border: "6px solid #facc15", boxShadow: "0 16px 34px rgba(0,0,0,.4)", color: "white", transform: "rotate(-10deg)" }}>
+              <div style={{ display: "flex", fontSize: 54, fontWeight: 800, lineHeight: 1, color: "#fde047" }}>50%</div>
+              <div style={{ display: "flex", fontSize: 30, fontWeight: 800, lineHeight: 1.05 }}>OFF</div>
+              <div style={{ display: "flex", fontSize: 15, fontWeight: 700, marginTop: 4 }}>ALL COURSES</div>
+            </div>
+          )}
           {/* Proof badges */}
           <div style={{ position: "absolute", left: -46, bottom: 46, display: "flex", alignItems: "center", gap: 12, padding: "12px 18px", borderRadius: 18, background: "white", boxShadow: "0 14px 30px rgba(0,0,0,.25)" }}>
             <div style={{ display: "flex", width: 46, height: 46, borderRadius: 12, alignItems: "center", justifyContent: "center", background: "#fde7f0" }}>

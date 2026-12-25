@@ -14,6 +14,7 @@ import { whatsappLink } from "@/lib/whatsapp";
 import { SeasonalEffects } from "@/components/marketing/seasonal-effects";
 import { FestiveBar } from "@/components/marketing/festive-bar";
 import { currentSeason } from "@/lib/season";
+import { CHRISTMAS_OFFER } from "@/lib/share-card";
 
 export default async function MarketingLayout({ children }: { children: ReactNode }) {
   // Shares the single homepage read with the page below it.
@@ -27,7 +28,7 @@ export default async function MarketingLayout({ children }: { children: ReactNod
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FestiveBar season={season} brand={settings.siteName || "Skill For Career"} ctaHref="/courses" ctaLabel="Explore courses" />
+      <FestiveBar season={season} brand={settings.siteName || "Skill For Career"} ctaHref="/courses" ctaLabel="Explore courses" offer={season === "christmas" ? CHRISTMAS_OFFER : null} />
       <AnnouncementBar />
       <MarketingHeader />
       <main className="flex-1">
