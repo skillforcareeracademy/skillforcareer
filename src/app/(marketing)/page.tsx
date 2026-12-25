@@ -80,7 +80,7 @@ function renderSection(section: HomeSection): ReactNode {
 export async function generateMetadata(): Promise<Metadata> {
   const { settings } = await getSettings();
   const card = shareCard(settings.siteName);
-  const images = [{ url: card.image, width: 1200, height: 630, alt: card.imageAlt, type: "image/png" }];
+  const images = [{ url: card.image, width: 1200, height: 630, alt: card.imageAlt, type: "image/jpeg" }];
   return {
     alternates: { canonical: "/" },
     openGraph: {

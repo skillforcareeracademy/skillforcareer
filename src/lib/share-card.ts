@@ -48,7 +48,7 @@ export function shareCard(siteName = "Skill For Career Academy"): ShareCard {
     theme: "default",
     title: `${siteName} — Apke Paas Job Ki Nhi, Skill Ki Kami Hai`,
     description: DEFAULT_DESCRIPTION,
-    image: "/share-image/default-v1",
+    image: "/share-image/default-v2",
     imageAlt: `${siteName} — Apke Paas Job Ki Nhi, Skill Ki Kami Hai`,
   };
 }
