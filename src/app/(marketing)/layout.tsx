@@ -11,6 +11,9 @@ import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { getSessionUser } from "@/lib/auth/api-guard";
 import { ROLE_HOME } from "@/config/roles";
 import { whatsappLink } from "@/lib/whatsapp";
+import { SeasonalEffects } from "@/components/marketing/seasonal-effects";
+import { FestiveBar } from "@/components/marketing/festive-bar";
+import { currentSeason } from "@/lib/season";
 
 export default async function MarketingLayout({ children }: { children: ReactNode }) {
   // Shares the single homepage read with the page below it.
@@ -20,8 +23,11 @@ export default async function MarketingLayout({ children }: { children: ReactNod
     getSessionUser(),
   ]);
 
+  const season = currentSeason();
+
   return (
     <div className="flex min-h-dvh flex-col">
+      <FestiveBar season={season} brand={settings.siteName || "Skill For Career"} ctaHref="/courses" ctaLabel="Explore courses" />
       <AnnouncementBar />
       <MarketingHeader />
       <main className="flex-1">
@@ -49,6 +55,8 @@ export default async function MarketingLayout({ children }: { children: ReactNod
       {/* "Website pr Ami name se chatbot bhi hona chahiye" — trained from
           Admin → Assistant, and switchable there too. */}
       {settings.chatbotEnabled && <AmiWidget />}
+      {/* Christmas, then New Year: picks the season from the date and switches itself off after 4 Jan. */}
+      <SeasonalEffects season={season} />
     </div>
   );
 }
