@@ -13,8 +13,9 @@ import { ROLE_HOME } from "@/config/roles";
 import { whatsappLink } from "@/lib/whatsapp";
 import { SeasonalEffects } from "@/components/marketing/seasonal-effects";
 import { FestiveBar } from "@/components/marketing/festive-bar";
+import { FestivePopup } from "@/components/marketing/festive-popup";
 import { currentSeason } from "@/lib/season";
-import { CHRISTMAS_OFFER } from "@/lib/share-card";
+import { seasonOffer } from "@/lib/share-card";
 
 export default async function MarketingLayout({ children }: { children: ReactNode }) {
   // Shares the single homepage read with the page below it.
@@ -28,7 +29,7 @@ export default async function MarketingLayout({ children }: { children: ReactNod
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FestiveBar season={season} brand={settings.siteName || "Skill For Career"} ctaHref="/courses" ctaLabel="Explore courses" offer={season === "christmas" ? CHRISTMAS_OFFER : null} />
+      <FestiveBar season={season} brand={settings.siteName || "Skill For Career"} ctaHref="/courses" ctaLabel="Explore courses" offer={seasonOffer(season)} />
       <AnnouncementBar />
       <MarketingHeader />
       <main className="flex-1">
@@ -58,6 +59,8 @@ export default async function MarketingLayout({ children }: { children: ReactNod
       {settings.chatbotEnabled && <AmiWidget />}
       {/* Christmas, then New Year: picks the season from the date and switches itself off after 4 Jan. */}
       <SeasonalEffects season={season} />
+      {/* The client's 50% OFF popup, once per visit during the festive season. */}
+      <FestivePopup season={season} />
     </div>
   );
 }

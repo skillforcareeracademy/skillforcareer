@@ -122,9 +122,9 @@ export function PlacementStories({
                 className="size-full object-cover object-top"
               />
               <span className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent" />
-              {data.placedLabel && (
+              {(story.tag || data.placedLabel) && (
                 <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-semibold text-white shadow-sm">
-                  <BadgeCheck className="size-3.5" /> {data.placedLabel}
+                  <BadgeCheck className="size-3.5" /> {story.tag || data.placedLabel}
                 </span>
               )}
             </div>

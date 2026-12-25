@@ -115,7 +115,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ theme: s
   const photoSrc = dataUri(photo, "image/jpeg");
 
   const xmas = theme === "christmas";
-  const offer = xmas && raw.endsWith("-offer"); // the client's 50% OFF Christmas offer
+  const offer = (xmas || theme === "newyear") && raw.endsWith("-offer"); // the client's 50% OFF offer (Christmas & New Year)
   const ny = theme === "newyear";
   const dark = xmas || ny;
 
@@ -128,7 +128,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ theme: s
   const text = dark ? "white" : "#140a1f";
   const sub = dark ? "rgba(255,255,255,.85)" : "#4b3b55";
 
-  const badge = offer ? "CHRISTMAS SPECIAL · LIMITED TIME" : xmas ? "CHRISTMAS ADMISSIONS OPEN" : ny ? `NEW YEAR ${year} ADMISSIONS OPEN` : "ADMISSIONS OPEN";
+  const badge = offer ? (xmas ? "CHRISTMAS SPECIAL · LIMITED TIME" : "NEW YEAR SPECIAL · LIMITED TIME") : xmas ? "CHRISTMAS ADMISSIONS OPEN" : ny ? `NEW YEAR ${year} ADMISSIONS OPEN` : "ADMISSIONS OPEN";
 
   const Headline = xmas ? (
     <div style={{ display: "flex", flexDirection: "column" }}>
@@ -138,7 +138,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ theme: s
   ) : ny ? (
     <div style={{ display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", fontSize: 52, fontWeight: 800, lineHeight: 1, color: palette.accent, letterSpacing: -1, whiteSpace: "nowrap" }}>Happy New Year {year}</div>
-      <div style={{ display: "flex", fontSize: 32, fontWeight: 800, lineHeight: 1.15, marginTop: 12, color: "white", whiteSpace: "nowrap" }}>New year. New skill. New career.</div>
+      <div style={{ display: "flex", fontSize: 32, fontWeight: 800, lineHeight: 1.15, marginTop: 12, color: "white", whiteSpace: "nowrap" }}>{offer ? "Special offer: 50% OFF all courses" : "New year. New skill. New career."}</div>
     </div>
   ) : (
     <div style={{ display: "flex", flexDirection: "column" }}>

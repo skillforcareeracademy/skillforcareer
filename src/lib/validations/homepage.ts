@@ -831,6 +831,8 @@ const storiesSchema = z.object({
         company: text(60),
         quote: text(400),
         photo: link(),
+        /** Replaces the section's photo tag for this story, e.g. "AAPC Cleared". */
+        tag: text(24),
       }),
     )
     .max(24)
@@ -862,6 +864,12 @@ const storiesFields: AnyField[] = [
     fields: [
       { name: "name", label: "Name", type: "text" },
       { name: "company", label: "Placed at", type: "text" },
+      {
+        name: "tag",
+        label: "Photo tag for this story (optional)",
+        type: "text",
+        placeholder: "e.g. AAPC Cleared — leave blank to use the section's tag",
+      },
       { name: "quote", label: "Quote", type: "textarea", wide: true },
       { name: "photo", label: "Photo", type: "image", wide: true },
     ],
@@ -876,11 +884,20 @@ const storiesDefaults: z.infer<typeof storiesSchema> = {
     "Real students, real offers — swipe through to see what changed after training at SkillForCareer.",
   items: [
     {
+      name: "Jiya Ratra",
+      company: "",
+      quote:
+        "Cleared the AAPC (CPC) exam in her 1st attempt after our Medical Coding Course with CPC Exam Guidance & Job Training.",
+      photo: "/images/results/jiya-ratra-aapc-cpc-result-560.jpg",
+      tag: "AAPC Cleared",
+    },
+    {
       name: "Ashish Kumar Shrivastava",
       company: "Omega Healthcare",
       quote:
         "The recruitment process was smooth, and the interview panel was supportive throughout.",
       photo: "https://skillforcareer.in/wp-content/uploads/2026/07/nt1.png",
+      tag: "",
     },
     {
       name: "Mayank Sharma",
@@ -888,6 +905,7 @@ const storiesDefaults: z.infer<typeof storiesSchema> = {
       quote:
         "The interview process was well organized, and I'm grateful for this opportunity.",
       photo: "https://skillforcareer.in/wp-content/uploads/2026/07/nt3.png",
+      tag: "",
     },
     {
       name: "Vishal Kaushik",
@@ -895,6 +913,7 @@ const storiesDefaults: z.infer<typeof storiesSchema> = {
       quote:
         "I'm grateful for this opportunity — thank you Skill for Career for the guidance.",
       photo: "https://skillforcareer.in/wp-content/uploads/2026/07/nt4.png",
+      tag: "",
     },
     {
       name: "Harsh Sharma",
@@ -902,6 +921,7 @@ const storiesDefaults: z.infer<typeof storiesSchema> = {
       quote:
         "Thank you Skill For Career for this opportunity and constant support.",
       photo: "https://skillforcareer.in/wp-content/uploads/2026/07/nt5.png",
+      tag: "",
     },
     {
       name: "Isha",
@@ -909,6 +929,7 @@ const storiesDefaults: z.infer<typeof storiesSchema> = {
       quote:
         "I got placed at R1 RCM. Truly thankful to the Skill for Career Academy team.",
       photo: "https://skillforcareer.in/wp-content/uploads/2026/07/nt2.png",
+      tag: "",
     },
     {
       name: "Tushar",
@@ -916,6 +937,7 @@ const storiesDefaults: z.infer<typeof storiesSchema> = {
       quote:
         "Happy to receive an offer from Omega Healthcare — a great opportunity to build my skills.",
       photo: "https://skillforcareer.in/wp-content/uploads/2026/07/nt6.png",
+      tag: "",
     },
   ],
 };

@@ -7,6 +7,8 @@ import type { HomeData } from "@/lib/validations/homepage";
 import { cn } from "@/lib/utils";
 import { imageProps } from "@/lib/image-sizes";
 import { siteConfig } from "@/config/site";
+import { FestiveOffer } from "@/components/marketing/festive-offer";
+import { currentSeason } from "@/lib/season";
 
 /** "Complete Data Science Bootcamp: Python" → "Complete Data Science Bootcamp" */
 function chipLabel(title: string): string {
@@ -70,6 +72,9 @@ export async function Hero({ data }: { data: HomeData<"hero"> }) {
               {data.subtitle}
             </p>
           )}
+
+          {/* Christmas & New Year: the 50% OFF offer, between the pitch and the search */}
+          <FestiveOffer season={currentSeason()} />
 
           {/* Search */}
           <CourseSearch

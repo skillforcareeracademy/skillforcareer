@@ -1,4 +1,4 @@
-import { currentSeason, newYearNumber } from "@/lib/season";
+import { currentSeason, newYearNumber, type Season } from "@/lib/season";
 
 /**
  * What a shared link to the site shows in WhatsApp, Facebook, LinkedIn and X:
@@ -26,6 +26,19 @@ export const CHRISTMAS_OFFER = {
   ctaLabel: "Grab the offer",
 };
 
+/** The same 50% OFF offer, carried on through the New Year ("Christmas & New Year Special Offer"). */
+export const NEWYEAR_OFFER = {
+  headline: "New Year Special Offer!",
+  deal: "50% OFF",
+  terms: "on all courses. Limited time offer!",
+  ctaLabel: "Grab the offer",
+};
+
+/** The offer shown in the strip for a season, or null outside the festive season. */
+export function seasonOffer(season: Season) {
+  return season === "christmas" ? CHRISTMAS_OFFER : season === "newyear" ? NEWYEAR_OFFER : null;
+}
+
 /** The everyday description: search results, and the share card outside festive seasons. */
 export const DEFAULT_DESCRIPTION =
   "Job-ready courses in Medical Coding, Digital Marketing, Full-Stack Development, Data Analysis & Spoken English — live & offline classes with placement support.";
@@ -46,10 +59,10 @@ export function shareCard(siteName = "Skill For Career Academy"): ShareCard {
     const year = newYearNumber();
     return {
       theme: "newyear",
-      title: `✨ Happy New Year ${year} from ${siteName} — New Year, New Skill`,
-      description: `Start ${year} with a job-ready skill: ${COURSES}. Live, offline & recorded classes with certificates and placement support.`,
-      image: `/share-image/newyear-${year}`,
-      imageAlt: `Happy New Year ${year} from ${siteName} — new year, new skill`,
+      title: `✨ New Year Special Offer: 50% OFF on All Courses | ${siteName}`,
+      description: `Happy New Year ${year}! 50% OFF on all courses at ${siteName} — ${COURSES}. Live, offline & recorded classes with placement support. Limited time offer!`,
+      image: `/share-image/newyear-${year}-offer`,
+      imageAlt: `Happy New Year ${year} from ${siteName} — 50% OFF on all courses, limited time offer`,
     };
   }
   return {
