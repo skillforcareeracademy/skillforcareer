@@ -63,7 +63,7 @@ export function FestiveBar({ season, brand, ctaHref, ctaLabel, offer }: { season
         <Link
           href={ctaHref}
           title={`${offer.headline} ${offer.deal} ${offer.terms}`}
-          className="group relative mx-auto flex max-w-7xl flex-col items-center justify-center gap-1 px-3 pb-3 pt-1.5 text-center text-[12px] font-semibold leading-tight sm:flex-row sm:gap-3 sm:px-10 sm:pb-3 sm:pt-2 sm:text-[13px]"
+          className="group relative mx-auto flex max-w-7xl flex-col items-center justify-center gap-1 px-3 pb-3 pt-1.5 text-center text-[12px] font-semibold capitalize leading-tight sm:flex-row sm:gap-3 sm:px-10 sm:pb-3 sm:pt-2 sm:text-[13px]"
         >
           <span className="flex items-center gap-1.5">
             <Icon name="ac_unit" className="text-sky-200" />
