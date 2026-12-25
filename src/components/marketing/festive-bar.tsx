@@ -63,7 +63,7 @@ export function FestiveBar({ season, brand, ctaHref, ctaLabel, offer }: { season
         <Link
           href={ctaHref}
           title={`${offer.headline} ${offer.deal} ${offer.terms}`}
-          className="group relative mx-auto flex max-w-7xl flex-col items-center justify-center gap-1 px-3 pb-2 pt-1.5 text-center text-[12px] font-semibold leading-tight sm:flex-row sm:gap-3 sm:px-10 sm:py-2 sm:text-[13px]"
+          className="group relative mx-auto flex max-w-7xl flex-col items-center justify-center gap-1 px-3 pb-3 pt-1.5 text-center text-[12px] font-semibold leading-tight sm:flex-row sm:gap-3 sm:px-10 sm:pb-3 sm:pt-2 sm:text-[13px]"
         >
           <span className="flex items-center gap-1.5">
             <Icon name="ac_unit" className="text-sky-200" />
@@ -83,7 +83,7 @@ export function FestiveBar({ season, brand, ctaHref, ctaLabel, offer }: { season
           </span>
         </Link>
       ) : (
-        <div className="relative mx-auto flex max-w-7xl items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-[12px] leading-tight sm:text-[13px]">
+        <div className="relative mx-auto flex max-w-7xl items-center justify-center gap-x-3 gap-y-1 px-4 pb-3 pt-2 text-center text-[12px] leading-tight sm:text-[13px]">
           <Icon name="ac_unit" className="text-sky-200" />
           <p>
             <strong className="fb-shine font-bold tracking-wide">{title}!</strong>
