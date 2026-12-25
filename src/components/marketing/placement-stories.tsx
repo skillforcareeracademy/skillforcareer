@@ -123,7 +123,13 @@ export function PlacementStories({
               />
               <span className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent" />
               {(story.tag || data.placedLabel) && (
-                <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-semibold text-white shadow-sm">
+                <span
+                  className={`absolute inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-semibold text-white shadow-sm ${
+                    // A custom tag (e.g. "AAPC Cleared") sits on a designed poster whose
+                    // footer carries text, so it goes top-right where the artwork is clear.
+                    story.tag ? "right-3 top-3" : "bottom-3 left-3"
+                  }`}
+                >
                   <BadgeCheck className="size-3.5" /> {story.tag || data.placedLabel}
                 </span>
               )}
