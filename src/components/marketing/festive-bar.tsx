@@ -12,7 +12,7 @@ export function FestiveBar({ season, brand, ctaHref, ctaLabel, offer }: { season
   const line = xmas ? `Warm wishes from all of us at ${brand}` : `Start the year strong with ${brand}`;
   return (
     <div
-      className="festive-bar relative overflow-hidden text-white"
+      className="festive-bar relative z-[46] overflow-hidden text-white"
       style={{
         background: xmas
           ? "linear-gradient(90deg,#7f1d1d 0%,#b91c1c 35%,#15803d 65%,#14532d 100%)"
@@ -24,6 +24,7 @@ export function FestiveBar({ season, brand, ctaHref, ctaLabel, offer }: { season
         @keyframes fb-twinkle{0%,100%{opacity:0;transform:scale(.6)}50%{opacity:.85;transform:scale(1)}}
         .festive-bar .fb-shine{background:linear-gradient(90deg,#fff 0%,${xmas ? "#fde68a" : "#facc15"} 50%,#fff 100%);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:fb-shine 4s linear infinite}
         @keyframes fb-shine{to{background-position:200% center}}
+        .festive-bar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:repeating-linear-gradient(135deg,#fff 0 8px,#dc2626 8px 16px);opacity:.9}
         @media (prefers-reduced-motion:reduce){.festive-bar .fb-spark,.festive-bar .fb-shine{animation:none}.festive-bar .fb-spark{opacity:.5}}
       `}</style>
       {Array.from({ length: 14 }, (_, i) => (
@@ -35,18 +36,23 @@ export function FestiveBar({ season, brand, ctaHref, ctaLabel, offer }: { season
         />
       ))}
       {offer ? (
-        <div className="relative mx-auto flex max-w-7xl items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-xs sm:text-sm">
-          <span aria-hidden="true" className="text-base leading-none sm:text-lg">🎅</span>
-          <p className="leading-snug">
-            <strong className="fb-shine hidden font-bold tracking-wide md:inline">{offer.headline} </strong>
-            <span aria-hidden="true" className="hidden md:inline">🎁 </span>
-            <span className="mx-1 inline-block rounded-md bg-yellow-300 px-1.5 py-0.5 font-extrabold text-red-800 shadow-sm">{offer.deal}</span>
-            <span className="font-semibold">{offer.terms}</span>
-          </p>
-          <Link href={ctaHref} title={`${offer.ctaLabel} – ${offer.deal} ${offer.terms}`} className="shrink-0 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-red-700 shadow-sm transition hover:bg-yellow-100 sm:text-xs">
-            {offer.ctaLabel} →
-          </Link>
-        </div>
+        <Link
+          href={ctaHref}
+          title={`${offer.headline} ${offer.deal} ${offer.terms}`}
+          className="group relative mx-auto flex max-w-7xl flex-col items-center justify-center gap-0.5 px-10 py-2 text-center sm:flex-row sm:gap-3 sm:py-2.5"
+        >
+          <span className="flex items-center gap-1.5 text-[13px] font-extrabold tracking-wide sm:text-[15px]">
+            <span aria-hidden="true" className="text-base sm:text-lg">🎅</span>
+            <span className="fb-shine">{offer.headline}</span>
+            <span aria-hidden="true" className="text-base sm:text-lg">🎁</span>
+          </span>
+          <span aria-hidden="true" className="hidden h-4 w-px bg-white/40 sm:block" />
+          <span className="flex flex-wrap items-center justify-center gap-1.5 text-[12px] font-semibold sm:text-sm">
+            <span className="rounded-md bg-yellow-300 px-2 py-0.5 text-[13px] font-black text-red-800 shadow-[0_0_12px_rgba(253,224,71,.65)] sm:text-[15px]">{offer.deal}</span>
+            <span>{offer.terms}</span>
+          </span>
+          <span aria-hidden="true" className="absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full bg-white/20 text-sm transition group-hover:translate-x-0.5 group-hover:bg-white/30">→</span>
+        </Link>
       ) : (
       <div className="relative mx-auto flex max-w-7xl items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-xs sm:text-sm">
         <span aria-hidden="true" className="text-base leading-none sm:text-lg">🎄</span>
