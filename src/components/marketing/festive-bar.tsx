@@ -63,16 +63,16 @@ export function FestiveBar({ season, brand, ctaHref, ctaLabel, offer }: { season
         <Link
           href={ctaHref}
           title={`${offer.headline} ${offer.deal} ${offer.terms}`}
-          className="group relative mx-auto flex max-w-7xl flex-col items-center justify-center gap-1 px-3 pb-2 pt-1.5 text-center text-[12px] leading-tight sm:flex-row sm:gap-3 sm:px-10 sm:py-2 sm:text-[13px]"
+          className="group relative mx-auto flex max-w-7xl flex-col items-center justify-center gap-1 px-3 pb-2 pt-1.5 text-center text-[12px] font-semibold leading-tight sm:flex-row sm:gap-3 sm:px-10 sm:py-2 sm:text-[13px]"
         >
-          <span className="flex items-center gap-1.5 font-bold tracking-wide">
+          <span className="flex items-center gap-1.5">
             <Icon name="ac_unit" className="text-sky-200" />
             <span className="fb-shine">{offer.headline}</span>
             <Icon name="card_giftcard" className="text-yellow-300" />
           </span>
           <span aria-hidden="true" className="hidden h-3.5 w-px bg-white/40 sm:block" />
-          <span className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 font-semibold">
-            <span className="inline-flex items-center gap-1 rounded-full bg-yellow-300 px-2 py-px font-extrabold text-red-800 shadow-[0_0_10px_rgba(253,224,71,.6)]">
+          <span className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
+            <span className="inline-flex items-center gap-1 rounded bg-yellow-300 px-1.5 text-red-800 shadow-[0_0_10px_rgba(253,224,71,.6)]">
               <Icon name="local_offer" />
               {offer.deal}
             </span>
