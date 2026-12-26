@@ -77,6 +77,8 @@ export interface ScheduleRow {
   installmentNo: number;
   amount: number;
   dueDate: Date;
+  /** Set when the office wrote in the day it was paid: paid in full then. */
+  paidOn?: Date | null;
 }
 
 /**
@@ -120,16 +122,17 @@ export function buildSchedule(input: {
 
 /** A schedule written out by hand, sorted and numbered. */
 export function normaliseSchedule(
-  rows: { amount: number; dueDate: string }[],
+  rows: { amount: number; dueDate: string; paidOn?: string | null }[],
 ): ScheduleRow[] {
   return rows
-    .map((r) => ({ amount: money(r.amount), dueDate: readDate(r.dueDate) }))
-    .filter((r): r is { amount: number; dueDate: Date } => r.dueDate != null)
+    .map((r) => ({ amount: money(r.amount), dueDate: readDate(r.dueDate), paidOn: readDate(r.paidOn) }))
+    .filter((r): r is { amount: number; dueDate: Date; paidOn: Date | null } => r.dueDate != null)
     .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())
     .map((r, i) => ({
       installmentNo: i + 1,
       amount: r.amount,
       dueDate: r.dueDate,
+      paidOn: r.paidOn,
     }));
 }
 
@@ -143,7 +146,7 @@ export function scheduleFromInput(input: {
   count?: number;
   from?: string | null;
   to?: string | null;
-  manual?: { amount: number; dueDate: string }[];
+  manual?: { amount: number; dueDate: string; paidOn?: string | null }[];
 }): ScheduleRow[] | null {
   if (input.mode === "MANUAL") {
     const rows = normaliseSchedule(input.manual ?? []);
@@ -200,6 +203,22 @@ export async function writeSchedule(
   await prisma.installment.createMany({
     data: rows.map((r) => {
       const was = paidByNo.get(r.installmentNo);
+      // A "Paid on" date written into the plan marks the instalment received
+      // in full that day — "Payment date of every installment".
+      if (r.paidOn) {
+        return {
+          paymentId,
+          installmentNo: r.installmentNo,
+          amount: new Prisma.Decimal(r.amount),
+          dueDate: r.dueDate,
+          status: "PAID" as const,
+          paidAt: r.paidOn,
+          paidAmount: new Prisma.Decimal(r.amount),
+          method: was?.method ?? null,
+          penaltyAmount: new Prisma.Decimal(0),
+          penaltyWaived: was?.penaltyWaived ?? false,
+        };
+      }
       return {
         paymentId,
         installmentNo: r.installmentNo,

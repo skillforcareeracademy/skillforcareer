@@ -54,6 +54,8 @@ export interface PaymentFormOptions {
 interface ManualRow {
   amount: string;
   dueDate: string;
+  /** The day it was paid, when it has been. Filled in = paid in full that day. */
+  paidOn: string;
 }
 
 interface FormState {
@@ -101,7 +103,7 @@ export interface PaymentFormInitial {
   paidAt: string | null;
   plan: PaymentPlan;
   interestPercent: number | null;
-  installments: { amount: number; dueDate: string }[];
+  installments: { amount: number; dueDate: string; paidAt?: string | null }[];
   /** What is still owed right now, across the whole trail (read-only display). */
   outstanding?: number | null;
   graceDays: number | null;
@@ -171,6 +173,7 @@ function fromInitial(p: PaymentFormInitial): FormState {
     manual: p.installments.map((i) => ({
       amount: String(i.amount),
       dueDate: localValue(i.dueDate),
+      paidOn: localValue(i.paidAt).slice(0, 10),
     })),
     graceDays: p.graceDays != null ? String(p.graceDays) : "",
     penaltyPercent: p.penaltyPercent != null ? String(p.penaltyPercent) : "",
@@ -324,6 +327,7 @@ function PaymentFormBody({
       return {
         amount: String(amount),
         dueDate: format(due, "yyyy-MM-dd'T'HH:mm"),
+        paidOn: "",
       };
     });
     setForm((prev) => ({ ...prev, manual: rows, installmentMode: "MANUAL" }));
@@ -414,6 +418,7 @@ function PaymentFormBody({
               .map((r) => ({
                 amount: Number(r.amount) || 0,
                 dueDate: r.dueDate,
+                paidOn: r.paidOn || undefined,
               }))
           : undefined,
       graceDays: numberOr(form.graceDays),
@@ -941,6 +946,24 @@ function PaymentFormBody({
                             }
                           />
                         </div>
+                        <div className="w-40 space-y-1">
+                          <Label className="text-xs">Paid on</Label>
+                          <Input
+                            type="date"
+                            value={row.paidOn}
+                            aria-label={`Date instalment ${i + 1} was paid`}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                manual: prev.manual.map((r, j) =>
+                                  j === i
+                                    ? { ...r, paidOn: e.target.value }
+                                    : r,
+                                ),
+                              }))
+                            }
+                          />
+                        </div>
                         <Button
                           type="button"
                           variant="ghost"
@@ -967,7 +990,7 @@ function PaymentFormBody({
                             ...prev,
                             manual: [
                               ...prev.manual,
-                              { amount: "", dueDate: "" },
+                              { amount: "", dueDate: "", paidOn: "" },
                             ],
                           }))
                         }
@@ -1005,10 +1028,10 @@ function PaymentFormBody({
                       // reported the feature missing. It was never missing;
                       // it was one click away with nothing pointing at it.
                       <p className="text-muted-foreground border-t pt-2 text-xs">
-                        These dates and amounts are what the learner{" "}
-                        <strong>owes</strong>. To mark one{" "}
-                        <strong>received</strong> — with the date it came in,
-                        the mode and the account — close this and click the
+                        Put a date in <strong>Paid on</strong> to mark that
+                        instalment received in full on that day; leave it blank
+                        while it is still owed. For a part payment, or to note
+                        the mode and the account, close this and click the
                         learner&apos;s row to open the payment, then press{" "}
                         <strong>Record payment</strong> on that instalment.
                       </p>

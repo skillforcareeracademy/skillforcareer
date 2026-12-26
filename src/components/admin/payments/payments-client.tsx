@@ -257,6 +257,7 @@ export function PaymentsClient({
         installments: d.installments.map((i) => ({
           amount: i.amount,
           dueDate: i.dueDate,
+          paidAt: i.paidAt,
         })),
         outstanding: d.summary?.outstanding ?? null,
         graceDays: d.graceDays,

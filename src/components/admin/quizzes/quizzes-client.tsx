@@ -227,6 +227,9 @@ export function QuizzesClient({
   const [newTitle, setNewTitle] = useState("");
   /** Which quiz is being copied, so its menu row can show it working. */
   const [duplicating, setDuplicating] = useState<string | null>(null);
+  // "Duplicate multiple": the quiz being copied and how many copies to make.
+  const [multiCopy, setMultiCopy] = useState<QuizRow | null>(null);
+  const [copyCount, setCopyCount] = useState("10");
   const [newCourse, setNewCourse] = useState("");
   /** How the course list in the new-quiz dialog is narrowed. A view only. */
   const [newCourseCategory, setNewCourseCategory] = useState("");
@@ -377,6 +380,33 @@ export function QuizzesClient({
       toast.error(
         error instanceof ApiError ? error.message : "Couldn't copy that quiz.",
       );
+      setDuplicating(null);
+    }
+  }
+
+  /** Make several copies at once and stay on the list, where they now are. */
+  async function duplicateMany(e: FormEvent) {
+    e.preventDefault();
+    if (!multiCopy) return;
+    const count = Math.floor(Number(copyCount));
+    if (!Number.isFinite(count) || count < 1 || count > 50) {
+      toast.error("Enter a number from 1 to 50.");
+      return;
+    }
+    setDuplicating(multiCopy.id);
+    try {
+      const res = await api.post<{ id: string; ids: string[]; message: string }>(
+        `/api/quizzes/${multiCopy.id}/duplicate`,
+        { count },
+      );
+      toast.success(res.message);
+      setMultiCopy(null);
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : "Couldn't copy that quiz.",
+      );
+    } finally {
       setDuplicating(null);
     }
   }
@@ -558,6 +588,15 @@ export function QuizzesClient({
               <Copy className="size-4" />
             )}
             Duplicate
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={duplicating === z.id}
+            onClick={() => {
+              setCopyCount("10");
+              setMultiCopy(z);
+            }}
+          >
+            <Copy className="size-4" /> Duplicate multiple…
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => togglePublish(z)}>
             {z.isPublished ? (
@@ -1333,6 +1372,61 @@ export function QuizzesClient({
           </div>
         }
       />
+
+      {/* Duplicate multiple */}
+      <Dialog
+        open={multiCopy !== null}
+        onOpenChange={(open) => {
+          if (!open && !duplicating) setMultiCopy(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <form onSubmit={duplicateMany} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>Duplicate multiple</DialogTitle>
+              <DialogDescription>
+                How many copies of &ldquo;{multiCopy?.title}&rdquo;? Each keeps
+                the batches, folder and settings, starts with no questions and
+                stays a draft until you publish it.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-1.5">
+              <Label htmlFor="copy-count">Number of copies</Label>
+              <Input
+                id="copy-count"
+                type="number"
+                min={1}
+                max={50}
+                step={1}
+                required
+                autoFocus
+                value={copyCount}
+                onChange={(e) => setCopyCount(e.target.value)}
+              />
+              <p className="text-muted-foreground text-xs">Up to 50 at a time.</p>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={duplicating !== null}
+                onClick={() => setMultiCopy(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={duplicating !== null}>
+                {duplicating ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Copy className="size-4" />
+                )}
+                Make {Number(copyCount) > 0 ? Math.floor(Number(copyCount)) : ""}{" "}
+                {Number(copyCount) === 1 ? "copy" : "copies"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

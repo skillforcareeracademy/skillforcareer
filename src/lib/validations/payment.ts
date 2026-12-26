@@ -186,6 +186,8 @@ const when = z.string().trim().max(40).optional().or(z.literal(""));
 export const scheduledInstallmentSchema = z.object({
   amount: z.coerce.number().min(0).max(10_000_000),
   dueDate: z.string().trim().min(1, "Give the instalment a date"),
+  /** The day it was paid; given = paid in full on that day. */
+  paidOn: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 /** The terms a plan runs on, shared by recording and editing. */
