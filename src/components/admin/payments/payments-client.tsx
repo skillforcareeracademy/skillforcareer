@@ -258,6 +258,10 @@ export function PaymentsClient({
           amount: i.amount,
           dueDate: i.dueDate,
           paidAt: i.paidAt,
+          // Carry the mode and account back into the form so a reopened plan
+          // shows what was recorded against each instalment, not blanks.
+          method: i.method,
+          accountId: i.accountId,
         })),
         outstanding: d.summary?.outstanding ?? null,
         graceDays: d.graceDays,
