@@ -56,6 +56,9 @@ interface ManualRow {
   dueDate: string;
   /** The day it was paid, when it has been. Filled in = paid in full that day. */
   paidOn: string;
+  /** How and where it was received — shown once a "Paid on" date is set. */
+  method: string;
+  accountId: string;
 }
 
 interface FormState {
@@ -103,7 +106,13 @@ export interface PaymentFormInitial {
   paidAt: string | null;
   plan: PaymentPlan;
   interestPercent: number | null;
-  installments: { amount: number; dueDate: string; paidAt?: string | null }[];
+  installments: {
+    amount: number;
+    dueDate: string;
+    paidAt?: string | null;
+    method?: string | null;
+    accountId?: string | null;
+  }[];
   /** What is still owed right now, across the whole trail (read-only display). */
   outstanding?: number | null;
   graceDays: number | null;
@@ -174,6 +183,8 @@ function fromInitial(p: PaymentFormInitial): FormState {
       amount: String(i.amount),
       dueDate: localValue(i.dueDate),
       paidOn: localValue(i.paidAt).slice(0, 10),
+      method: i.method ?? "",
+      accountId: i.accountId ?? "",
     })),
     graceDays: p.graceDays != null ? String(p.graceDays) : "",
     penaltyPercent: p.penaltyPercent != null ? String(p.penaltyPercent) : "",
@@ -328,6 +339,8 @@ function PaymentFormBody({
         amount: String(amount),
         dueDate: format(due, "yyyy-MM-dd'T'HH:mm"),
         paidOn: "",
+        method: "",
+        accountId: "",
       };
     });
     setForm((prev) => ({ ...prev, manual: rows, installmentMode: "MANUAL" }));
@@ -419,6 +432,9 @@ function PaymentFormBody({
                 amount: Number(r.amount) || 0,
                 dueDate: r.dueDate,
                 paidOn: r.paidOn || undefined,
+                // Only meaningful once it's marked paid.
+                method: r.paidOn ? r.method || undefined : undefined,
+                accountId: r.paidOn ? r.accountId || undefined : undefined,
               }))
           : undefined,
       graceDays: numberOr(form.graceDays),
@@ -964,6 +980,79 @@ function PaymentFormBody({
                             }
                           />
                         </div>
+                        {/* How and where this EMI was received — only once it has
+                            a "Paid on" date. "also add payment method and account
+                            received in for every emi." */}
+                        {row.paidOn && (
+                          <>
+                            <div className="w-32 space-y-1">
+                              <Label className="text-xs">Mode</Label>
+                              <Select
+                                value={row.method || "UPI"}
+                                onValueChange={(v) =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    manual: prev.manual.map((r, j) =>
+                                      j === i ? { ...r, method: v ?? "" } : r,
+                                    ),
+                                  }))
+                                }
+                              >
+                                <SelectTrigger className="w-full">
+                                  <SelectValue>
+                                    {(v) => PAYMENT_METHOD_LABEL[String(v)] ?? "Mode"}
+                                  </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {PAYMENT_METHODS.map((m) => (
+                                    <SelectItem key={m} value={m}>
+                                      {PAYMENT_METHOD_LABEL[m]}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="w-40 space-y-1">
+                              <Label className="text-xs">Account</Label>
+                              <Select
+                                value={row.accountId || NONE}
+                                onValueChange={(v) =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    manual: prev.manual.map((r, j) =>
+                                      j === i
+                                        ? {
+                                            ...r,
+                                            accountId: v === NONE ? "" : (v ?? ""),
+                                          }
+                                        : r,
+                                    ),
+                                  }))
+                                }
+                              >
+                                <SelectTrigger className="w-full">
+                                  <SelectValue>
+                                    {(v) =>
+                                      !v || v === NONE
+                                        ? "No account"
+                                        : (options.accounts.find(
+                                            (a) => a.id === v,
+                                          )?.name ?? "Account")
+                                    }
+                                  </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value={NONE}>No account</SelectItem>
+                                  {options.accounts.map((a) => (
+                                    <SelectItem key={a.id} value={a.id}>
+                                      {a.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </>
+                        )}
                         <Button
                           type="button"
                           variant="ghost"
@@ -990,7 +1079,13 @@ function PaymentFormBody({
                             ...prev,
                             manual: [
                               ...prev.manual,
-                              { amount: "", dueDate: "", paidOn: "" },
+                              {
+                                amount: "",
+                                dueDate: "",
+                                paidOn: "",
+                                method: "",
+                                accountId: "",
+                              },
                             ],
                           }))
                         }

@@ -79,6 +79,9 @@ export interface ScheduleRow {
   dueDate: Date;
   /** Set when the office wrote in the day it was paid: paid in full then. */
   paidOn?: Date | null;
+  /** How and where that instalment was received — only meaningful once paid. */
+  method?: string | null;
+  accountId?: string | null;
 }
 
 /**
@@ -122,17 +125,41 @@ export function buildSchedule(input: {
 
 /** A schedule written out by hand, sorted and numbered. */
 export function normaliseSchedule(
-  rows: { amount: number; dueDate: string; paidOn?: string | null }[],
+  rows: {
+    amount: number;
+    dueDate: string;
+    paidOn?: string | null;
+    method?: string | null;
+    accountId?: string | null;
+  }[],
 ): ScheduleRow[] {
   return rows
-    .map((r) => ({ amount: money(r.amount), dueDate: readDate(r.dueDate), paidOn: readDate(r.paidOn) }))
-    .filter((r): r is { amount: number; dueDate: Date; paidOn: Date | null } => r.dueDate != null)
+    .map((r) => ({
+      amount: money(r.amount),
+      dueDate: readDate(r.dueDate),
+      paidOn: readDate(r.paidOn),
+      method: r.method || null,
+      accountId: r.accountId || null,
+    }))
+    .filter(
+      (
+        r,
+      ): r is {
+        amount: number;
+        dueDate: Date;
+        paidOn: Date | null;
+        method: string | null;
+        accountId: string | null;
+      } => r.dueDate != null,
+    )
     .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())
     .map((r, i) => ({
       installmentNo: i + 1,
       amount: r.amount,
       dueDate: r.dueDate,
       paidOn: r.paidOn,
+      method: r.method,
+      accountId: r.accountId,
     }));
 }
 
@@ -146,7 +173,13 @@ export function scheduleFromInput(input: {
   count?: number;
   from?: string | null;
   to?: string | null;
-  manual?: { amount: number; dueDate: string; paidOn?: string | null }[];
+  manual?: {
+    amount: number;
+    dueDate: string;
+    paidOn?: string | null;
+    method?: string | null;
+    accountId?: string | null;
+  }[];
 }): ScheduleRow[] | null {
   if (input.mode === "MANUAL") {
     const rows = normaliseSchedule(input.manual ?? []);
@@ -184,6 +217,7 @@ export async function writeSchedule(
       paidAt: true,
       paidAmount: true,
       method: true,
+      accountId: true,
       penaltyAmount: true,
       penaltyWaived: true,
     },
@@ -214,7 +248,14 @@ export async function writeSchedule(
           status: "PAID" as const,
           paidAt: r.paidOn,
           paidAmount: new Prisma.Decimal(r.amount),
-          method: was?.method ?? null,
+          // The mode and account the office typed against this instalment —
+          // "also add payment method and account received in for every emi" —
+          // falling back to whatever was recorded before.
+          method:
+            (r.method as Prisma.InstallmentCreateManyInput["method"]) ??
+            was?.method ??
+            null,
+          accountId: r.accountId ?? was?.accountId ?? null,
           penaltyAmount: new Prisma.Decimal(0),
           penaltyWaived: was?.penaltyWaived ?? false,
         };
@@ -228,6 +269,7 @@ export async function writeSchedule(
         paidAt: was?.paidAt ?? null,
         paidAmount: was?.paidAmount ?? new Prisma.Decimal(0),
         method: was?.method ?? null,
+        accountId: was?.accountId ?? null,
         penaltyAmount: was?.penaltyAmount ?? new Prisma.Decimal(0),
         penaltyWaived: was?.penaltyWaived ?? false,
       };
