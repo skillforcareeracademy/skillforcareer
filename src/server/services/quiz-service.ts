@@ -136,6 +136,7 @@ export async function listQuizzesAdmin(q: QuizListQuery) {
       timeLimitMinutes: z.timeLimitMinutes,
       perQuestionSeconds: z.perQuestionSeconds,
       isPublished: z.isPublished,
+      isPublic: z.isPublic,
       questions: z._count.questions,
       attempts: z._count.attempts,
     })),
@@ -840,6 +841,26 @@ export async function publishQuiz(id: string, publish: boolean): Promise<void> {
     throw AppError.badRequest("Add at least one question before publishing.");
   }
   await prisma.quiz.update({ where: { id }, data: { isPublished: publish } });
+}
+
+/**
+ * Offer a quiz (or stop offering it) as a free taster on the website. Turning
+ * it on also publishes it, because /quizzes only lists published papers and a
+ * switch that did nothing visible would look broken.
+ */
+export async function setQuizPublic(id: string, isPublic: boolean): Promise<void> {
+  const z = await prisma.quiz.findUnique({
+    where: { id },
+    select: { _count: { select: { questions: true } } },
+  });
+  if (!z) throw AppError.notFound("Quiz not found.");
+  if (isPublic && z._count.questions === 0) {
+    throw AppError.badRequest("Add at least one question before offering it on the website.");
+  }
+  await prisma.quiz.update({
+    where: { id },
+    data: isPublic ? { isPublic: true, isPublished: true } : { isPublic: false },
+  });
 }
 
 // ── Question writes ──────────────────────────────────────────────────────────

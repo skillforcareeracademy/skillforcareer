@@ -1422,6 +1422,7 @@ const headerDefaults: z.infer<typeof headerSchema> = {
   navLinks: [
     { label: "Courses", href: "/courses", menu: "courses" },
     { label: "Categories", href: "/courses", menu: "categories" },
+    { label: "Free Quiz", href: "/quizzes", menu: "none" },
     { label: "Live Classes", href: "/live-classes", menu: "none" },
     { label: "For Business", href: "/for-business", menu: "none" },
     { label: "Refer Now", href: "/refer", menu: "none" },

@@ -28,6 +28,7 @@ import {
   ArrowUp,
   ArrowDown,
   FolderTree,
+  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api-client";
@@ -122,6 +123,7 @@ interface QuizRow {
   passingScore: number;
   timeLimitMinutes: number | null;
   isPublished: boolean;
+  isPublic: boolean;
   questions: number;
   attempts: number;
 }
@@ -227,9 +229,9 @@ export function QuizzesClient({
   const [newTitle, setNewTitle] = useState("");
   /** Which quiz is being copied, so its menu row can show it working. */
   const [duplicating, setDuplicating] = useState<string | null>(null);
-  // "Duplicate multiple": the quiz being copied and how many copies to make.
+  // Duplicate: the quiz being copied and how many copies to make.
   const [multiCopy, setMultiCopy] = useState<QuizRow | null>(null);
-  const [copyCount, setCopyCount] = useState("10");
+  const [copyCount, setCopyCount] = useState("1");
   const [newCourse, setNewCourse] = useState("");
   /** How the course list in the new-quiz dialog is narrowed. A view only. */
   const [newCourseCategory, setNewCourseCategory] = useState("");
@@ -366,25 +368,11 @@ export function QuizzesClient({
     }
   }
 
-  /** Copy a paper and open the copy, which is where the office wants to be. */
-  async function duplicate(z: QuizRow) {
-    setDuplicating(z.id);
-    try {
-      const res = await api.post<{ id: string; message: string }>(
-        `/api/quizzes/${z.id}/duplicate`,
-        {},
-      );
-      toast.success(res.message);
-      router.push(`${basePath}/${res.id}`);
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError ? error.message : "Couldn't copy that quiz.",
-      );
-      setDuplicating(null);
-    }
-  }
-
-  /** Make several copies at once and stay on the list, where they now are. */
+  /**
+   * "Ye duplicate pr click krne pr popup aana chahiye ki kitni copy bnani hain."
+   * Duplicate always asks how many. One copy opens it, which is where the office
+   * wants to be; several stay on the list, where they now are.
+   */
   async function duplicateMany(e: FormEvent) {
     e.preventDefault();
     if (!multiCopy) return;
@@ -401,6 +389,10 @@ export function QuizzesClient({
       );
       toast.success(res.message);
       setMultiCopy(null);
+      if (count === 1) {
+        router.push(`${basePath}/${res.id}`);
+        return;
+      }
       router.refresh();
     } catch (error) {
       toast.error(
@@ -408,6 +400,20 @@ export function QuizzesClient({
       );
     } finally {
       setDuplicating(null);
+    }
+  }
+
+  /** The free taster on the website's /quizzes page. */
+  async function togglePublic(z: QuizRow) {
+    try {
+      const res = await api.post<{ message: string }>(
+        `/api/quizzes/${z.id}/publish`,
+        { isPublic: !z.isPublic },
+      );
+      toast.success(res.message);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Action failed.");
     }
   }
 
@@ -545,12 +551,22 @@ export function QuizzesClient({
 
   function statusBadge(z: QuizRow) {
     return z.isPublished ? (
-      <Badge
-        variant="secondary"
-        className="bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-      >
-        Published
-      </Badge>
+      <span className="inline-flex flex-wrap gap-1">
+        <Badge
+          variant="secondary"
+          className="bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+        >
+          Published
+        </Badge>
+        {z.isPublic && (
+          <Badge
+            variant="secondary"
+            className="bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"
+          >
+            Free on website
+          </Badge>
+        )}
+      </span>
     ) : (
       <Badge variant="secondary" className="bg-muted text-muted-foreground">
         Draft
@@ -580,23 +596,21 @@ export function QuizzesClient({
               batches, courses, study material and all." */}
           <DropdownMenuItem
             disabled={duplicating === z.id}
-            onClick={() => void duplicate(z)}
+            onClick={() => {
+              setCopyCount("1");
+              setMultiCopy(z);
+            }}
           >
             {duplicating === z.id ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
               <Copy className="size-4" />
             )}
-            Duplicate
+            Duplicate…
           </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={duplicating === z.id}
-            onClick={() => {
-              setCopyCount("10");
-              setMultiCopy(z);
-            }}
-          >
-            <Copy className="size-4" /> Duplicate multiple…
+          <DropdownMenuItem onClick={() => togglePublic(z)}>
+            <Globe className="size-4" />
+            {z.isPublic ? "Remove from website" : "Offer free on website"}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => togglePublish(z)}>
             {z.isPublished ? (
@@ -1373,7 +1387,7 @@ export function QuizzesClient({
         }
       />
 
-      {/* Duplicate multiple */}
+      {/* Duplicate — asks how many copies */}
       <Dialog
         open={multiCopy !== null}
         onOpenChange={(open) => {
@@ -1383,7 +1397,7 @@ export function QuizzesClient({
         <DialogContent className="sm:max-w-sm">
           <form onSubmit={duplicateMany} className="space-y-4">
             <DialogHeader>
-              <DialogTitle>Duplicate multiple</DialogTitle>
+              <DialogTitle>Duplicate quiz</DialogTitle>
               <DialogDescription>
                 How many copies of &ldquo;{multiCopy?.title}&rdquo;? Each keeps
                 the batches, folder and settings, starts with no questions and
