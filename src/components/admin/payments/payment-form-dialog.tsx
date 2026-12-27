@@ -693,7 +693,10 @@ function PaymentFormBody({
               </Select>
             </Field>
 
-            {form.status === "PAID" && (
+            {/* When a booking was taken, "Booking taken on" above already
+                carries the date — a second "Payment date & time" here is the
+                redundant one the office asked us to drop. */}
+            {form.status === "PAID" && !booking && (
               <Field
                 label="Payment date & time"
                 htmlFor="pay-date"

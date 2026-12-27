@@ -153,9 +153,12 @@ function blankForm(): FormState {
     groupIds: [],
     assets: [],
     body: "",
-    downloadsEnabled: true,
-    openInNewTabEnabled: true,
-    showLinkEnabled: true,
+    // New material is protected by default — read in-app only, no download, no
+    // new-tab, no raw link: "LMS ke bahar nhi khulni ya download honi chahiye."
+    // The office can still switch any of these on per material.
+    downloadsEnabled: false,
+    openInNewTabEnabled: false,
+    showLinkEnabled: false,
     isPublished: false,
     batchIds: [],
   };
