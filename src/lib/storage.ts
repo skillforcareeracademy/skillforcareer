@@ -24,11 +24,14 @@ import { AppError } from "@/lib/api/errors";
 const LOCAL_DIR = path.resolve(process.cwd(), env.STORAGE_LOCAL_DIR);
 
 /**
- * Ceiling for the `db` driver. Images cap at 5 MB (UPLOAD.MAX_IMAGE_BYTES), so
- * this leaves headroom while keeping rows well inside TiDB's transaction size
- * limit. Class recordings are far larger and need STORAGE_DRIVER=s3.
+ * Ceiling for the `db` driver. Matches the document upload cap
+ * (UPLOAD.MAX_DOC_BYTES, 25 MB) so a study-material PDF the admin is allowed to
+ * pick never bounces at the server — the old 8 MB ceiling silently failed every
+ * 10-page notes PDF with "Something went wrong". Still well inside TiDB's
+ * 64 MB max_allowed_packet. Class recordings are far larger and need
+ * STORAGE_DRIVER=s3.
  */
-const DB_MAX_BYTES = 8 * 1024 * 1024;
+const DB_MAX_BYTES = 25 * 1024 * 1024;
 
 const MIME_TO_EXT: Record<string, string> = {
   "image/jpeg": ".jpg",

@@ -1036,6 +1036,11 @@ export function MaterialsClient({
                     url={previewUrl}
                     name={m.fileName ?? m.title}
                     className="shrink-0"
+                    // Preview the material as its learners will see it — so the
+                    // "no new tab / no link" toggles actually take effect here
+                    // too, not just on the student side.
+                    allowNewTab={m.openInNewTabEnabled}
+                    showLink={m.showLinkEnabled}
                   >
                     <span
                       role="button"
@@ -1231,6 +1236,8 @@ export function MaterialsClient({
                     <LinkViewer
                       url={viewing.m.fileUrl}
                       name={viewing.m.fileName ?? "Document"}
+                      allowNewTab={viewing.m.openInNewTabEnabled}
+                      showLink={viewing.m.showLinkEnabled}
                     >
                       <span className="bg-muted/50 hover:bg-muted flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
                         <Eye className="size-4 shrink-0" />
@@ -1241,7 +1248,13 @@ export function MaterialsClient({
                     </LinkViewer>
                   )}
                   {viewing.m.assets.map((a) => (
-                    <LinkViewer key={a.id} url={a.url} name={a.name ?? "Attachment"}>
+                    <LinkViewer
+                      key={a.id}
+                      url={a.url}
+                      name={a.name ?? "Attachment"}
+                      allowNewTab={viewing.m.openInNewTabEnabled}
+                      showLink={viewing.m.showLinkEnabled}
+                    >
                       <span className="bg-muted/50 hover:bg-muted flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
                         <Eye className="size-4 shrink-0" />
                         <span className="min-w-0 flex-1 truncate text-left">
