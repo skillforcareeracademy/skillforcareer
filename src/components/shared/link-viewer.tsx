@@ -120,9 +120,6 @@ export function LinkViewer({
    *  out of reach — the reading stays inside the in-app viewer. */
   showLink?: boolean;
 }) {
-  // The link can only be opened in a new tab when its address may be shown —
-  // the new tab is the address, laid bare. So the two controls compose.
-  const canOpenNewTab = allowNewTab && showLink;
   const [open, setOpen] = useState(false);
   const [maximized, setMaximized] = useState(false);
   // `resolveEmbed` only returns null for an empty string, which the callers
@@ -137,6 +134,14 @@ export function LinkViewer({
       trusted: false,
     } satisfies Embed);
   const Icon = ICON[embed.kind];
+  // In a new tab only when the address may be shown — the new tab IS the
+  // address, laid bare. BUT a link that can't be framed (untrusted — a random
+  // site that answers X-Frame-Options) shows nothing in the iframe, so it keeps
+  // its new-tab escape even when the toggles are off; otherwise the note just
+  // comes up blank ("notes ke link app me nhi aa rhe"). A framable embed
+  // (Drive, YouTube, Docs, an uploaded PDF) can't leak this way and honours the
+  // toggles, staying inside the app.
+  const canOpenNewTab = (allowNewTab && showLink) || !embed.trusted;
 
   return (
     <>
