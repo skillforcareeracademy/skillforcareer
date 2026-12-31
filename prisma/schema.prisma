@@ -712,6 +712,11 @@ model StudyMaterial {
   openInNewTabEnabled Boolean @default(true)
   showLinkEnabled     Boolean @default(true)
 
+  /// "Watch time limit lgaane ka option" — how many times one learner may open
+  /// this (note or video); null or 0 = unlimited. Once a learner has opened it
+  /// this many times it locks for them. Counted on MaterialRead.opens.
+  viewLimit Int?
+
   isPublished Boolean @default(false)
 
   createdById String

@@ -53,6 +53,8 @@ export const studyMaterialSchema = z.object({
   /** Whether a learner may open the link in a new tab / see its address. */
   openInNewTabEnabled: z.boolean().optional(),
   showLinkEnabled: z.boolean().optional(),
+  /** How many times one learner may open it; 0 / blank = unlimited. */
+  viewLimit: z.coerce.number().int().min(0).max(1000).optional(),
   isPublished: z.boolean().optional(),
   /** Empty both = everyone on the course, as with quizzes. */
   batchIds: z.array(z.string().min(1)).max(200).optional(),

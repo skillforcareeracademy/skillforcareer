@@ -93,6 +93,7 @@ export async function listMaterialsForLearner(userId: string): Promise<LearnerMa
       downloadsEnabled: true,
       openInNewTabEnabled: true,
       showLinkEnabled: true,
+      viewLimit: true,
       updatedAt: true,
       course: { select: { title: true } },
       category: { select: { name: true } },
@@ -174,6 +175,9 @@ export async function listMaterialsForLearner(userId: string): Promise<LearnerMa
 
 export interface LearnerMaterialDetail extends LearnerMaterial {
   body: string | null;
+  /** The watch limit (null/0 = unlimited) and whether this learner has hit it. */
+  viewLimit: number | null;
+  locked: boolean;
   marks: {
     id: string;
     quote: string;
@@ -206,6 +210,7 @@ export async function getMaterialForLearner(
       downloadsEnabled: true,
       openInNewTabEnabled: true,
       showLinkEnabled: true,
+      viewLimit: true,
       updatedAt: true,
       course: { select: { title: true } },
       category: { select: { name: true } },
@@ -249,6 +254,14 @@ export async function getMaterialForLearner(
     .split(" → ")
     .filter(Boolean);
 
+  // The watch limit: once a learner has opened it as many times as it allows,
+  // it locks and the content is withheld — not just hidden in the UI. The open
+  // that reaches the cap still counts (the heartbeat records it), so a limit of
+  // N gives exactly N viewings.
+  const opens = read?.opens ?? 0;
+  const locked =
+    m.viewLimit != null && m.viewLimit > 0 && opens >= m.viewLimit;
+
   return {
     id: m.id,
     number: m.number,
@@ -260,19 +273,21 @@ export async function getMaterialForLearner(
     subCategoryName:
       groupPath.length > 1 ? groupPath.slice(1).join(" → ") : (m.subCategory?.name ?? null),
     groupPath,
-    fileUrl: m.fileUrl,
+    fileUrl: locked ? null : m.fileUrl,
     fileName: m.fileName,
     mimeType: m.mimeType,
-    assets: m.assets,
-    hasBody: Boolean(m.body && m.body.trim()),
+    assets: locked ? [] : m.assets,
+    hasBody: !locked && Boolean(m.body && m.body.trim()),
     downloadsEnabled: m.downloadsEnabled,
     openInNewTabEnabled: m.openInNewTabEnabled,
     showLinkEnabled: m.showLinkEnabled,
+    viewLimit: m.viewLimit,
+    locked,
     readSeconds: read?.seconds ?? 0,
-    opens: read?.opens ?? 0,
+    opens,
     highlights: marks.length,
     updatedAt: m.updatedAt.toISOString(),
-    body: m.body,
+    body: locked ? null : m.body,
     marks: marks.map((h) => ({
       id: h.id,
       quote: h.quote,

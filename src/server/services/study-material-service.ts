@@ -68,6 +68,7 @@ export interface MaterialRow {
   downloadsEnabled: boolean;
   openInNewTabEnabled: boolean;
   showLinkEnabled: boolean;
+  viewLimit: number | null;
   isPublished: boolean;
   batchIds: string[];
   batchNames: string[];
@@ -99,6 +100,7 @@ const SELECT = {
   downloadsEnabled: true,
   openInNewTabEnabled: true,
   showLinkEnabled: true,
+  viewLimit: true,
   isPublished: true,
   createdAt: true,
   updatedAt: true,
@@ -164,6 +166,7 @@ function toRow(
     downloadsEnabled: m.downloadsEnabled,
     openInNewTabEnabled: m.openInNewTabEnabled,
     showLinkEnabled: m.showLinkEnabled,
+    viewLimit: m.viewLimit,
     isPublished: m.isPublished,
     batchIds: m.batches.map((b) => b.batchId),
     batchNames: m.batches.map((b) => b.batch.name),
@@ -480,6 +483,7 @@ export async function createMaterial(
       downloadsEnabled: input.downloadsEnabled ?? true,
       openInNewTabEnabled: input.openInNewTabEnabled ?? true,
       showLinkEnabled: input.showLinkEnabled ?? true,
+      viewLimit: input.viewLimit && input.viewLimit > 0 ? input.viewLimit : null,
       isPublished: input.isPublished ?? false,
       number: await nextNumber(),
       sequence: await nextSequence(categoryId, subCategoryId),
@@ -606,6 +610,7 @@ export async function updateMaterial(id: string, input: StudyMaterialInput): Pro
       downloadsEnabled: input.downloadsEnabled ?? true,
       openInNewTabEnabled: input.openInNewTabEnabled ?? true,
       showLinkEnabled: input.showLinkEnabled ?? true,
+      viewLimit: input.viewLimit && input.viewLimit > 0 ? input.viewLimit : null,
       isPublished: input.isPublished ?? false,
       // Moved to another group, so it joins the end of that one.
       ...(moved ? { sequence: await nextSequence(categoryId, subCategoryId) } : {}),

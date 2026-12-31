@@ -599,6 +599,20 @@ export function StudentMaterialsClient({
               </p>
             )}
 
+            {detail?.locked && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-5 text-center dark:border-amber-500/30 dark:bg-amber-500/10">
+                <Lock className="mx-auto mb-2 size-6 text-amber-600 dark:text-amber-400" />
+                <p className="text-sm font-medium">Viewing limit reached</p>
+                <p className="text-muted-foreground mx-auto mt-1 max-w-xs text-xs">
+                  You&rsquo;ve opened this{" "}
+                  {detail.viewLimit ?? detail.opens} time
+                  {(detail.viewLimit ?? detail.opens) === 1 ? "" : "s"} — the
+                  limit set for it. Contact your instructor if you need access
+                  again.
+                </p>
+              </div>
+            )}
+
             {detail?.description && (
               <p className="text-muted-foreground text-sm">
                 {detail.description}

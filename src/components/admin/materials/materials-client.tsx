@@ -140,6 +140,8 @@ interface FormState {
   downloadsEnabled: boolean;
   openInNewTabEnabled: boolean;
   showLinkEnabled: boolean;
+  /** How many times a learner may open it; "" = unlimited. */
+  viewLimit: string;
   isPublished: boolean;
   batchIds: string[];
 }
@@ -159,6 +161,7 @@ function blankForm(): FormState {
     downloadsEnabled: false,
     openInNewTabEnabled: false,
     showLinkEnabled: false,
+    viewLimit: "",
     isPublished: false,
     batchIds: [],
   };
@@ -465,6 +468,7 @@ export function MaterialsClient({
         downloadsEnabled: form.downloadsEnabled,
         openInNewTabEnabled: form.openInNewTabEnabled,
         showLinkEnabled: form.showLinkEnabled,
+        viewLimit: Number(form.viewLimit) || 0,
         isPublished: form.isPublished,
         batchIds: form.batchIds,
       };
@@ -687,6 +691,7 @@ export function MaterialsClient({
       downloadsEnabled: m.downloadsEnabled,
       openInNewTabEnabled: m.openInNewTabEnabled,
       showLinkEnabled: m.showLinkEnabled,
+      viewLimit: m.viewLimit != null ? String(m.viewLimit) : "",
       isPublished: m.isPublished,
       batchIds: m.batchIds,
     };
@@ -1627,6 +1632,35 @@ export function MaterialsClient({
                     }
                   />
                 </div>
+              </div>
+
+              {/* "Watch time limit lgaane ka option" — a per-learner open cap,
+                  the same for a note or a video link. */}
+              <div className="space-y-1.5 rounded-xl border p-3">
+                <Label htmlFor="mat-viewlimit" className="text-sm font-medium">
+                  Watch limit
+                </Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="mat-viewlimit"
+                    type="number"
+                    min={0}
+                    max={1000}
+                    value={form.viewLimit}
+                    onChange={(e) =>
+                      setForm({ ...form, viewLimit: e.target.value })
+                    }
+                    placeholder="Unlimited"
+                    className="w-32"
+                  />
+                  <span className="text-muted-foreground text-xs">
+                    times a learner may open it
+                  </span>
+                </div>
+                <p className="text-muted-foreground text-xs">
+                  Blank or 0 = unlimited. After this many opens the note or video
+                  locks for that learner.
+                </p>
               </div>
 
               <DialogFooter>
